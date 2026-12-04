@@ -1,0 +1,1117 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{color-scheme:light}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>GTOプリフロップ道場</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=JetBrains+Mono:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: 左に卓と操作（主役）、右に成績。狭い画面では縦積み。色は「攻め=赤系／受け=緑／降り=青灰」で全画面統一 */
+:root{
+  --bg:#eef2ee; --surface:#ffffff; --surface-2:#f6f8f5; --line:#d5ddd6;
+  --fg:#16201b; --muted:#5a6a61;
+  --felt:#1b5a45; --felt-edge:#0f3a2c; --felt-ink:#d8eee3;
+  --raise:#c8463d; --bet-s:#d9813f; --bet-o:#8e2633; --call:#2f8f57; --check:#3d9a8a; --fold:#5c7da3; --fold-cell:#e3e8e4;
+  --good:#2f8f57; --warn:#b7791f; --bad:#c8463d;
+  --card-bg:#fdfdfa; --s-spade:#1b1f1d; --s-heart:#c8323a; --s-diamond:#2a62c4; --s-club:#23864a;
+  --chip:#e8c35a;
+  --f-display:"Dela Gothic One","Zen Kaku Gothic New",system-ui,sans-serif;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1512; --surface:#16201b; --surface-2:#1c2822; --line:#2b3a32;
+  --fg:#e4ece7; --muted:#93a59b;
+  --felt:#17503e; --felt-edge:#0a2b20; --felt-ink:#cfe8db;
+  --raise:#dd5a50; --bet-s:#e39550; --bet-o:#b03848; --call:#3fa76a; --check:#4fb3a1; --fold:#6f90b8; --fold-cell:#25322b;
+  --good:#3fa76a; --warn:#d69a3a; --bad:#dd5a50;
+  --card-bg:#f1f2ee; --chip:#d9b54c; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1512; --surface:#16201b; --surface-2:#1c2822; --line:#2b3a32;
+  --fg:#e4ece7; --muted:#93a59b;
+  --felt:#17503e; --felt-edge:#0a2b20; --felt-ink:#cfe8db;
+  --raise:#dd5a50; --bet-s:#e39550; --bet-o:#b03848; --call:#3fa76a; --check:#4fb3a1; --fold:#6f90b8; --fold-cell:#25322b;
+  --good:#3fa76a; --warn:#d69a3a; --bad:#dd5a50;
+  --card-bg:#f1f2ee; --chip:#d9b54c; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-family:var(--f-display);font-weight:400;font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0;letter-spacing:.02em}
+h1 small{display:block;font-family:var(--f-body);font-size:13px;color:var(--muted);letter-spacing:.04em;margin-top:6px;font-weight:500}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;padding:7px 16px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--felt);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible,.cell:focus-visible{outline:2px solid var(--fold);outline-offset:2px}
+
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.panel h2{font-size:13px;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:700}
+
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.controls label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
+select{font:inherit;font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:100%}
+input[type=checkbox]{accent-color:var(--felt);width:16px;height:16px}
+
+/* 卓 */
+.table{position:relative;width:100%;max-width:660px;margin:8px auto 0;aspect-ratio:16/9.4}
+.felt{position:absolute;inset:9% 6%;border-radius:999px;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--felt) 80%,#fff 20%),var(--felt) 70%);
+  border:10px solid var(--felt-edge);box-shadow:inset 0 0 40px rgba(0,0,0,.35)}
+.pot{position:absolute;left:50%;transform:translate(-50%,-50%);color:var(--felt-ink);font-family:var(--f-mono);font-size:12px;text-align:center;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.pot b{display:block;font-size:17px;color:#fff;line-height:1.1}
+.pot svg{display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.seat{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;width:74px}
+.seat .tag{font-family:var(--f-mono);font-weight:700;font-size:12px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:1px 8px;min-width:46px;text-align:center}
+.seat.hero .tag{background:var(--chip);color:#1a1a12;border-color:transparent}
+.seat.folded{opacity:.38}
+.seat .st{font-size:11px;color:var(--muted);white-space:nowrap}
+.bet{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:3px}
+.bet span{font-family:var(--f-mono);font-size:11.5px;font-weight:700;color:#fff;background:rgba(0,0,0,.45);border-radius:999px;padding:0 6px;white-space:nowrap}
+.bet svg{display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.dealer{position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#fff;color:#111;font:700 11px/20px var(--f-mono);text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.hole{position:absolute;left:50%;top:71%;transform:translate(-50%,-50%);display:flex;gap:8px}
+.board{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);display:flex;gap:5px}
+.card{width:clamp(46px,8.6vw,62px);aspect-ratio:5/7;background:var(--card-bg);border-radius:7px;box-shadow:0 3px 8px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-family:var(--f-mono);font-weight:700}
+.card .rk{font-size:clamp(21px,3.8vw,29px)}
+.card .su{font-size:clamp(17px,3.2vw,23px);margin-top:2px}
+.card.sm{width:clamp(30px,6vw,44px);border-radius:5px}
+.card.sm .rk{font-size:clamp(15px,2.8vw,21px)}
+.card.sm .su{font-size:clamp(12px,2.3vw,17px)}
+.s-s{color:var(--s-spade)}.s-h{color:var(--s-heart)}.s-d{color:var(--s-diamond)}.s-c{color:var(--s-club)}
+@media (prefers-reduced-motion:no-preference){.card.deal{animation:deal .25s ease-out}@keyframes deal{from{transform:translateY(10px);opacity:.2}}}
+
+.situ{text-align:center;margin:6px 0 0;font-weight:500}
+.situ .hn{font-family:var(--f-mono);font-weight:700}
+.st-red{color:var(--s-heart)}.st-blue{color:var(--s-diamond)}.st-green{color:var(--s-club)}
+.rng{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:4px;font-size:13px;color:var(--muted)}
+.rng b{font-family:var(--f-mono);font-size:20px;color:var(--fg);min-width:2.2ch;text-align:center}
+
+.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.act{font:inherit;font-weight:700;font-size:16px;border:0;border-radius:10px;padding:12px 10px;min-width:110px;flex:1 1 0;max-width:200px;cursor:pointer;color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.act small{display:block;font-family:var(--f-mono);font-size:11px;font-weight:500;opacity:.85}
+.act:disabled{opacity:.45;cursor:default}
+.act:not(:disabled):hover{filter:brightness(1.08)}
+
+.fb{margin-top:14px;border-top:1px solid var(--line);padding-top:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:16px;align-items:start}
+@media (max-width:640px){.fb{grid-template-columns:minmax(0,1fr)}}
+.verdict{font-family:var(--f-display);font-size:24px;line-height:1.2}
+.verdict.ok{color:var(--good)}.verdict.mix{color:var(--warn)}.verdict.ng{color:var(--bad)}
+.fbtext{color:var(--muted);font-size:14px;margin:6px 0 10px}
+.fbtext b{color:var(--fg)}
+.fbar{display:flex;height:30px;border-radius:7px;overflow:hidden;font-family:var(--f-mono);font-size:12px;font-weight:700;color:#fff}
+.fbar div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.next{margin-top:12px;font:inherit;font-weight:700;background:var(--fg);color:var(--bg);border:0;border-radius:9px;padding:9px 18px;cursor:pointer}
+.kbd{font-family:var(--f-mono);font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted)}
+
+/* レンジ表 */
+.rgrid{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:2px;width:100%}
+.cell{aspect-ratio:1;border-radius:3px;display:flex;align-items:center;justify-content:center;font-family:var(--f-mono);font-weight:700;font-size:clamp(8px,1.4vw,12px);color:var(--fg);cursor:default;position:relative;user-select:none;letter-spacing:-.03em}
+.cell.lt{color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.cell.na{opacity:.18}
+.cell.hl{outline:3px solid var(--fg);outline-offset:1px;z-index:1}
+.mini .cell{font-size:clamp(6px,0.9vw,8.5px);border-radius:2px}
+.mini{gap:1px}
+.chartwrap{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:820px){.chartwrap{grid-template-columns:minmax(0,1fr)}}
+.chartwrap .cell{cursor:pointer}
+.info dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:8px 0;font-size:14px}
+.info dt{color:var(--muted)}.info dd{margin:0;font-family:var(--f-mono);font-weight:700}
+.note{font-size:12px;color:var(--muted);line-height:1.6;max-width:65ch}
+
+/* フロップ以降の戦略表 */
+.strat{display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.strat .row{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:8px;align-items:center;padding:2px 4px;border-radius:5px}
+.strat .row.hl{background:var(--surface-2);outline:2px solid var(--fg)}
+.strat .row .bar{display:flex;height:16px;border-radius:3px;overflow:hidden;font-family:var(--f-mono);font-size:10px;font-weight:700;color:#fff}
+.strat .row .bar div{display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
+.strat .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 成績 */
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi{background:var(--surface-2);border-radius:10px;padding:8px 10px}
+.kpi span{display:block;font-size:11px;color:var(--muted);letter-spacing:.05em}
+.kpi b{font-family:var(--f-mono);font-size:20px;font-variant-numeric:tabular-nums}
+.sclist{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.scrow{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;gap:8px;align-items:center;font-size:13px}
+.scrow .bar{grid-column:1/-1;height:4px;background:var(--fold-cell);border-radius:2px;overflow:hidden;margin-top:-4px}
+.scrow .bar div{height:100%;background:var(--good)}
+.scrow .n{font-family:var(--f-mono);text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.scrow .p{font-family:var(--f-mono);text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.miss{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.miss li{font-size:12.5px;background:var(--surface-2);border-radius:8px;padding:6px 9px;line-height:1.5}
+.miss .hn{font-family:var(--f-mono);font-weight:700;font-size:14px;margin-right:6px}
+.empty{font-size:13px;color:var(--muted)}
+.loss{font-family:var(--f-mono);font-size:14px;font-weight:700;margin-top:4px;color:var(--muted)}
+.loss.bad{color:var(--bad)}
+.prefix{display:inline-block;font-size:13px;font-weight:700;color:var(--fg);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:1px 12px;margin-bottom:4px}
+.recap{margin-top:14px;background:var(--surface-2);border-radius:10px;padding:10px 12px}
+.recap h3{margin:0 0 6px;font-size:14px}
+.recap ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.recap .tot{margin-top:8px;font-family:var(--f-mono);font-weight:700;font-size:14px}
+.g-ok{color:var(--good)}.g-mix{color:var(--warn)}.g-ng{color:var(--bad)}
+.controls label{white-space:nowrap}
+@media (max-width:560px){
+  .table{aspect-ratio:1/0.82}
+  .felt{inset:10% 4%}
+  .seat .st{font-size:10px}
+}
+@media (hover:none){.kbdnote{display:none}}
+.reset{margin-top:14px;font:inherit;font-size:12px;background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
+.reset.arm{color:var(--bad);border-color:var(--bad)}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>GTOプリフロップ道場<small>6人卓・100bb・キャッシュ ／ プリフロップからリバーまで、配られた手の正しい行動を即答する</small></h1>
+    <div class="seg" role="group" aria-label="表示切替">
+      <button id="tabTrain" aria-pressed="true">練習</button>
+      <button id="tabChart" aria-pressed="false">戦略表</button>
+    </div>
+  </header>
+
+  <!-- 練習 -->
+  <div id="viewTrain" class="grid2">
+    <section class="panel">
+      <div class="controls">
+        <label>練習の形 <select id="selMode">
+          <option value="spot">1場面ずつ</option>
+          <option value="hand">1ハンドを通しで</option>
+        </select></label>
+        <label id="scWrap">場面 <select id="selSc"></select></label>
+        <label>配り方 <select id="selDeal">
+          <option value="border">迷う手を中心に</option>
+          <option value="real">実戦どおりの頻度</option>
+        </select></label>
+        <label><input type="checkbox" id="chkRng"> 乱数モード</label>
+        <label><input type="checkbox" id="chkAuto"> 正解なら自動で次へ</label>
+        <label><input type="checkbox" id="chkSnd"> 効果音</label>
+      </div>
+
+      <div class="table" id="table"></div>
+      <p class="situ" id="situ"></p>
+      <div class="rng" id="rngBox" hidden>乱数 <b id="rngVal">--</b> <span>（0〜99。小さい数ほど左のボタンの行動）</span></div>
+
+      <div class="actions" id="actions"></div>
+
+      <div class="fb" id="fb" hidden>
+        <div>
+          <div class="verdict" id="verdict"></div>
+          <div class="loss" id="lossLine"></div>
+          <p class="fbtext" id="fbtext"></p>
+          <div class="fbar" id="fbar"></div>
+          <div class="legend" id="fbLegend"></div>
+          <div class="recap" id="recap" hidden></div>
+          <button class="next" id="btnNext"><span id="nextLbl">次の手へ</span> <span class="kbd" style="color:inherit;border-color:currentColor">Space</span></button>
+        </div>
+        <div id="fbRight"></div>
+      </div>
+      <p class="note kbdnote" style="margin:14px auto 0;text-align:center">キー操作：<span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> 左からボタンを選ぶ（<span class="kbd">F</span> フォールド <span class="kbd">C</span> コール <span class="kbd">R</span> レイズ <span class="kbd">X</span> チェック <span class="kbd">B</span> ベットも可）　<span class="kbd">Space</span> 次へ</p>
+    </section>
+
+    <aside class="panel">
+      <h2>成績</h2>
+      <div class="kpis">
+        <div class="kpi"><span>正答率</span><b id="kAcc">–</b></div>
+        <div class="kpi"><span>連続正解</span><b id="kStreak">0</b></div>
+        <div class="kpi"><span>回答数</span><b id="kN">0</b></div>
+        <div class="kpi"><span>平均損失/問</span><b id="kLoss">–</b></div>
+        <div class="kpi"><span>合計損失</span><b id="kLossT">0bb</b></div>
+        <div class="kpi"><span>最高連続</span><b id="kBest">0</b></div>
+      </div>
+      <div class="sclist" id="scList"></div>
+      <h2 style="margin-top:18px">最近のまちがい</h2>
+      <ul class="miss" id="missList"></ul>
+      <button class="reset" id="btnReset">成績をリセット</button>
+    </aside>
+  </div>
+
+  <!-- 戦略表 -->
+  <section id="viewChart" class="panel" hidden>
+    <div class="controls" style="margin-bottom:14px">
+      <label>場面 <select id="selChart"></select></label>
+      <label id="texWrap" hidden>フロップの形 <select id="selTex"></select></label>
+      <label id="bdWrap" hidden>ボード <select id="selBd"></select></label>
+    </div>
+    <div class="chartwrap">
+      <div>
+        <div class="rgrid" id="bigGrid"></div>
+        <div class="strat" id="bigStrat" hidden></div>
+      </div>
+      <div class="info">
+        <h2 id="chTitle"></h2>
+        <p class="fbtext" id="chDesc" style="margin-top:0"></p>
+        <dl id="chTotals"></dl>
+        <div class="legend" id="chLegend"></div>
+        <div id="chCell" style="margin-top:16px"></div>
+        <p class="note" id="chNote" style="margin-top:18px"></p>
+      </div>
+    </div>
+  </section>
+
+  <p class="note">フロップ以降は、オープンソースのソルバー TexasSolver で計算した結果です（6人卓・有効スタック100bb・レーキなし。BTNオープン→BBコールの5.5bbポット、BB 3ベット→BTNコールの22.5bbポット、SBオープン→BBコールの6bbポット）。代表的なフロップと、その先のターン・リバーを決めて事前に計算しており、出題はその中から選びます。フロップ・ターンは誤差0.25%（ポット比）まで計算しています。頻度は手札1組（マークまで区別）ごとの値です。リバーの場面は、ターンまでの頻度を手の種類（AKsなど）ごとに平均したレンジで計算し直したもので、少しだけ近似が入ります。プリフロップのレンジは、公開されているソルバー解を参考にまとめた近似値です。「推定損失」は、GTOがほとんど使わない行動ほどポットに比例して損をするとみなした目安で、EVの差そのものではありません。「1ハンドを通しで」の相手の行動は、おおよその確率で決めています。</p>
+</div>
+
+<script src="solved.js"></script>
+<script>
+(function(){
+const R="AKQJT98765432";
+const RV={A:14,K:13,Q:12,J:11,T:10,9:9,8:8,7:7,6:6,5:5,4:4,3:3,2:2};
+const ORDER=["UTG","HJ","CO","BTN","SB","BB"];
+
+/* ---------- レンジ記法の読み取り ---------- */
+function pushHand(out,hi,lo,suf){ if(suf) out.push(hi+lo+suf); else {out.push(hi+lo+"s"); out.push(hi+lo+"o");} }
+function expand(tok){
+  const out=[];
+  if(tok.includes("-")){
+    const [a,b]=tok.split("-");
+    if(a[0]===a[1]){ const i1=R.indexOf(a[0]), i2=R.indexOf(b[0]); for(let k=Math.min(i1,i2);k<=Math.max(i1,i2);k++) out.push(R[k]+R[k]); }
+    else{ const suf=a.slice(2), i1=R.indexOf(a[1]), i2=R.indexOf(b[1]); for(let k=Math.min(i1,i2);k<=Math.max(i1,i2);k++) pushHand(out,a[0],R[k],suf); }
+    return out;
+  }
+  const plus=tok.endsWith("+"); if(plus) tok=tok.slice(0,-1);
+  if(tok[0]===tok[1]){ const i=R.indexOf(tok[0]); if(plus){for(let k=i;k>=0;k--) out.push(R[k]+R[k]);} else out.push(tok); return out; }
+  const hi=tok[0], lo=tok[1], suf=tok.slice(2);
+  if(plus){for(let k=R.indexOf(lo);k>R.indexOf(hi);k--) pushHand(out,hi,R[k],suf);} else pushHand(out,hi,lo,suf);
+  return out;
+}
+function parseRange(str){
+  const m={}; if(!str) return m;
+  str.split(",").map(s=>s.trim()).filter(Boolean).forEach(t=>{const [h,f]=t.split(":"); const v=f===undefined?1:parseFloat(f); expand(h).forEach(n=>m[n]=v);});
+  return m;
+}
+
+/* ---------- 169ハンド ---------- */
+const HANDS=[];
+for(let i=0;i<13;i++)for(let j=0;j<13;j++){
+  const name= i===j? R[i]+R[j] : (i<j? R[i]+R[j]+"s" : R[j]+R[i]+"o");
+  HANDS.push({name,i,j,combos: i===j?6:(i<j?4:12)});
+}
+
+/* ---------- 行動の種類 ---------- */
+const ACT={
+  f:{label:"フォールド",color:"var(--fold)"},
+  c:{label:"コール",color:"var(--call)"},
+  r:{label:"レイズ",color:"var(--raise)"},
+  x:{label:"チェック",color:"var(--check)"},
+  s:{label:"ベット 33%",color:"var(--bet-s)"},
+  b:{label:"ベット 75%",color:"var(--raise)"},
+  m:{label:"ベット 50%",color:"var(--bet-s)"},
+  p:{label:"ベット 100%",color:"var(--raise)"},
+  o:{label:"ベット 150%",color:"var(--bet-o)"}
+};
+
+/* ---------- プリフロップの場面 ---------- */
+const SC=[
+ {id:"rfi-utg",kind:"rfi",hero:"UTG",label:"UTG オープン",raiseLbl:"レイズ",raiseAmt:"2.5bb",desc:"最初に行動。後ろに5人残るので最も狭い。",
+  raise:"66+,55:0.8,44:0.6,33:0.5,22:0.5,A2s+,K9s+,K8s:0.6,K7s:0.3,Q9s+,Q8s:0.3,J9s+,T9s,T8s:0.4,98s:0.7,87s:0.4,76s:0.4,65s:0.4,ATo+,KJo+,KTo:0.3,QJo:0.4"},
+ {id:"rfi-hj",kind:"rfi",hero:"HJ",label:"HJ オープン",raiseLbl:"レイズ",raiseAmt:"2.5bb",desc:"UTGがフォールド。後ろは4人。",
+  raise:"22+,A2s+,K7s+,K6s:0.6,K5s:0.4,Q9s+,Q8s:0.6,J9s+,J8s:0.5,T8s+,98s,97s:0.5,87s,76s,65s:0.7,54s:0.5,ATo+,A9o:0.4,KTo+,QJo,QTo:0.5,JTo:0.4"},
+ {id:"rfi-co",kind:"rfi",hero:"CO",label:"CO オープン",raiseLbl:"レイズ",raiseAmt:"2.5bb",desc:"前の2人がフォールド。後ろはBTN・SB・BB。",
+  raise:"22+,A2s+,K4s+,K3s:0.5,Q6s+,Q5s:0.4,J7s+,T7s+,97s+,86s+,75s+,64s:0.6,54s,53s:0.4,A8o+,A7o:0.5,A5o:0.6,KTo+,K9o:0.5,QTo+,JTo,T9o:0.4"},
+ {id:"rfi-btn",kind:"rfi",hero:"BTN",label:"BTN オープン",raiseLbl:"レイズ",raiseAmt:"2.5bb",desc:"ディーラー。フロップ以降は常に後ろから打てるので最も広い。",
+  raise:"22+,A2s+,K2s+,Q2s+,J4s+,J3s:0.5,T6s+,T5s:0.5,96s+,95s:0.4,85s+,74s+,64s+,63s:0.5,53s+,43s,A2o+,K8o+,K7o:0.5,K6o:0.3,Q9o+,Q8o:0.5,J8o+,T8o+,98o,97o:0.5,87o:0.6,76o:0.4"},
+ {id:"rfi-sb",kind:"rfi",hero:"SB",label:"SB オープン",raiseLbl:"レイズ",raiseAmt:"3bb",desc:"全員フォールドでBBと1対1。ここでは「レイズかフォールド」に単純化。",
+  raise:"22+,A2s+,K2s+,Q4s+,Q3s:0.5,J6s+,J5s:0.5,T6s+,96s+,85s+,75s+,64s+,54s,53s:0.5,A4o+,A3o:0.6,A2o:0.4,K9o+,K8o:0.5,Q9o+,J9o+,T9o,98o:0.4"},
+ {id:"bb-btn",kind:"vs",hero:"BB",villain:"BTN",open:2.5,label:"BB vs BTN オープン",raiseLbl:"3ベット",raiseAmt:"11bb",desc:"最も多い場面。すでに1bb払っていてオッズが良いので広く守る。",
+  raise:"QQ+,JJ:0.6,TT:0.3,AKs,AQs:0.6,AJs:0.4,A5s:0.7,A4s:0.6,A3s:0.4,KQs:0.5,KJs:0.4,K5s:0.3,K4s:0.3,Q9s:0.3,J9s:0.3,T8s:0.3,76s:0.3,65s:0.3,AKo,AQo:0.5,AJo:0.3,KQo:0.3",
+  defend:"22+,A2s+,K2s+,Q2s+,J3s+,T5s+,95s+,84s+,74s+,63s+,52s+,42s+,32s:0.5,A2o+,K4o+,Q7o+,J7o+,T7o+,97o+,86o+,76o,65o,54o:0.5"},
+ {id:"bb-co",kind:"vs",hero:"BB",villain:"CO",open:2.5,label:"BB vs CO オープン",raiseLbl:"3ベット",raiseAmt:"11bb",desc:"COのレンジはBTNより強い分、守りも少し狭い。",
+  raise:"QQ+,JJ:0.5,AKs,AQs:0.5,AJs:0.3,A5s:0.6,A4s:0.5,KQs:0.4,KJs:0.3,QJs:0.3,76s:0.25,65s:0.25,AKo,AQo:0.3",
+  defend:"22+,A2s+,K2s+,Q3s+,J5s+,T6s+,96s+,85s+,74s+,64s+,53s+,43s,A5o+,A4o:0.5,K8o+,Q9o+,J9o+,T8o+,98o,87o:0.5"},
+ {id:"bb-utg",kind:"vs",hero:"BB",villain:"UTG",open:2.5,label:"BB vs UTG オープン",raiseLbl:"3ベット",raiseAmt:"12bb",desc:"相手は最も強いレンジ。オフスートの弱い手は大きく削る。",
+  raise:"KK+,QQ:0.6,AKs,AQs:0.3,AKo:0.6,A5s:0.4,A4s:0.3,KQs:0.3,76s:0.2",
+  defend:"22+,A2s+,K5s+,Q7s+,J7s+,T7s+,97s+,86s+,75s+,64s+,54s,ATo+,A9o:0.4,KTo+,QTo+,JTo,T9o:0.3"},
+ {id:"sb-btn",kind:"vs",hero:"SB",villain:"BTN",open:2.5,label:"SB vs BTN オープン",raiseLbl:"3ベット",raiseAmt:"11bb",desc:"後ろにBBが残り、ポジションも悪い。コールは少なめで3ベットかフォールドが中心。",
+  raise:"TT+,99:0.7,88:0.5,77:0.3,A9s+,A8s:0.6,A5s,A4s,A3s:0.6,KTs+,K9s:0.6,QTs+,Q9s:0.4,JTs,J9s:0.4,T9s:0.6,98s:0.4,AJo+,ATo:0.6,KQo,KJo:0.5,QJo:0.3",
+  defend:"66+,55:0.5,A2s+,K9s+,Q9s+,J9s+,T9s,98s,87s:0.4,ATo+,KJo+,QJo:0.3"},
+ {id:"sb-co",kind:"vs",hero:"SB",villain:"CO",open:2.5,label:"SB vs CO オープン",raiseLbl:"3ベット",raiseAmt:"11bb",desc:"後ろにBBが残るのでコールはほぼ使わず、3ベットかフォールドで戦う。",
+  raise:"TT+,99:0.6,88:0.4,AJs+,ATs:0.7,A9s:0.4,A5s,A4s:0.7,KQs,KJs:0.8,KTs:0.5,QJs:0.6,JTs:0.4,AQo+,AJo:0.6,KQo:0.5",
+  defend:"77+,66:0.4,ATs+,A9s:0.6,A5s,A4s,KTs+,QTs+,JTs,T9s:0.3,AJo+,KQo"},
+ {id:"sb-utg",kind:"vs",hero:"SB",villain:"UTG",open:2.5,label:"SB vs UTG オープン",raiseLbl:"3ベット",raiseAmt:"12bb",desc:"相手は最も強いレンジ。ポジションも悪いので、かなり狭く戦う。",
+  raise:"QQ+,JJ:0.7,TT:0.4,AKs,AQs:0.8,AJs:0.4,A5s:0.5,KQs:0.5,AKo,AQo:0.3",
+  defend:"99+,88:0.4,AJs+,A5s:0.5,KQs,AQo+"},
+ {id:"bb-sb",kind:"vs",hero:"BB",villain:"SB",open:3,label:"BB vs SB オープン",raiseLbl:"3ベット",raiseAmt:"10bb",desc:"ブラインド同士の戦い。SBのレンジは広く、BBはフロップ以降ポジションが良いので、とても広く守る。",
+  raise:"88+,77:0.4,A9s+,A5s:0.6,A4s:0.6,A3s:0.6,A2s:0.6,KTs+,K9s:0.5,QTs+,JTs,T9s:0.5,98s:0.4,87s:0.4,76s:0.4,ATo+,A9o:0.4,KJo+,KTo:0.4,QJo:0.4",
+  defend:"22+,A2s+,K2s+,Q2s+,J2s+,T4s+,94s+,84s+,73s+,63s+,52s+,42s+,32s,A2o+,K2o+,Q5o+,J7o+,T7o+,97o+,86o+,75o+,65o,54o"},
+ {id:"btn-co",kind:"vs",hero:"BTN",villain:"CO",open:2.5,label:"BTN vs CO オープン",raiseLbl:"3ベット",raiseAmt:"8bb",desc:"ポジションは有利。後ろのブラインドを締め出すため3ベットを多めに混ぜる。",
+  raise:"TT+,99:0.5,AJs+,ATs:0.6,A5s:0.7,A4s:0.6,KQs:0.7,KJs:0.5,K9s:0.3,QJs:0.3,76s:0.3,65s:0.3,AQo+,AJo:0.4,KQo:0.4",
+  defend:"22+,A2s+,K8s+,Q9s+,J9s+,T8s+,98s,87s,76s,65s,ATo+,KJo+,QJo:0.5"},
+ {id:"co-hj",kind:"vs",hero:"CO",villain:"HJ",open:2.5,label:"CO vs HJ オープン",raiseLbl:"3ベット",raiseAmt:"8bb",desc:"後ろに3人残るのでコールは控えめ。",
+  raise:"JJ+,TT:0.6,AQs+,AJs:0.6,A5s:0.6,A4s:0.4,KQs:0.6,KJs:0.4,AKo,AQo:0.5,KQo:0.3",
+  defend:"55+,44:0.5,A9s+,A5s,A4s,KTs+,QTs+,JTs,T9s,98s:0.5,AJo+,KQo"},
+ {id:"btn-3b",kind:"vs3",hero:"BTN",villain:"BB",open:11,heroBet:2.5,label:"BTN オープン → BB 3ベット",raiseLbl:"4ベット",raiseAmt:"24bb",desc:"BTNでオープンしたらBBに11bbへ3ベットされた。オープンした手だけが配られる。",
+  pre:"22+,A2s+,K2s+,Q2s+,J4s+,J3s:0.5,T6s+,T5s:0.5,96s+,95s:0.4,85s+,74s+,64s+,63s:0.5,53s+,43s,A2o+,K8o+,K7o:0.5,K6o:0.3,Q9o+,Q8o:0.5,J8o+,T8o+,98o,97o:0.5,87o:0.6,76o:0.4",
+  raise:"KK+,QQ:0.5,AKs,AKo:0.6,A5s:0.5,A4s:0.3,A3s:0.2",
+  defend:"66+,55:0.5,44:0.3,A2s+,K8s+,K7s:0.5,Q9s+,J9s+,T8s+,98s,87s,76s,65s,54s:0.4,AJo+,ATo:0.5,KQo,KJo:0.4"},
+ {id:"sb-3b",kind:"vs3",hero:"SB",villain:"BB",open:10,heroBet:3,label:"SB オープン → BB 3ベット",raiseLbl:"4ベット",raiseAmt:"22bb",desc:"SBで3bbにオープンしたらBBに10bbへ3ベットされた。フロップ以降はポジションが悪いので、BTNの時よりコールが少ない。",
+  pre:"22+,A2s+,K2s+,Q4s+,Q3s:0.5,J6s+,J5s:0.5,T6s+,96s+,85s+,75s+,64s+,54s,53s:0.5,A4o+,A3o:0.6,A2o:0.4,K9o+,K8o:0.5,Q9o+,J9o+,T9o,98o:0.4",
+  raise:"KK+,QQ:0.6,AKs,AKo:0.7,A5s:0.5,A4s:0.4,K5s:0.2",
+  defend:"66+,55:0.6,44:0.4,A2s+,K8s+,K6s:0.4,Q9s+,J9s+,T8s+,98s,87s,76s,65s,54s:0.5,ATo+,A9o:0.4,KJo+,KTo:0.4,QJo:0.4"}
+];
+SC.forEach(sc=>{
+  const r=parseRange(sc.raise), d=parseRange(sc.defend||sc.raise), p=sc.pre?parseRange(sc.pre):null;
+  sc.freq={}; sc.dom={};
+  HANDS.forEach(h=>{
+    const rr=r[h.name]||0, dd=Math.max(d[h.name]||0, rr);
+    sc.freq[h.name]={r:rr,c:sc.kind==="rfi"?0:dd-rr,f:1-dd};
+    sc.dom[h.name]= p? (p[h.name]||0) : 1;
+  });
+  sc.border={};
+  const best=n=>{const f=sc.freq[n];return f.r>=f.c&&f.r>=f.f?"r":(f.c>=f.f?"c":"f");};
+  HANDS.forEach(h=>{
+    const f=sc.freq[h.name]; let b= Math.max(f.r,f.c,f.f)<0.9;
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(([di,dj])=>{
+      const i=h.i+di,j=h.j+dj; if(i<0||j<0||i>12||j>12) return;
+      const n=HANDS[i*13+j].name; if(sc.dom[n]>0 && best(n)!==best(h.name)) b=true;
+    });
+    sc.border[h.name]=b;
+  });
+});
+
+/* ---------- フロップ以降（BTNオープン→BBコール、ポット5.5bb） ---------- */
+const CLS=["strong","overpair","tpgk","tpwk","mid","weak","combo","fd","oesd","gut","ahigh","air"];
+const CLSNAME={strong:"強い役（セット・2ペア以上・完成）",overpair:"オーバーペア",tpgk:"トップペア・強いキッカー",tpwk:"トップペア・弱いキッカー",mid:"2番目のペア／中くらいのペア",weak:"弱いペア",combo:"コンボドロー（ペア＋ドロー等）",fd:"フラッシュドロー",oesd:"両面ストレートドロー",gut:"ガットショット",ahigh:"A・Kハイ（役なし）",air:"役もドローもなし"};
+const CLSTIP={strong:"相手から払ってもらう手。大きく打つ・レイズする頻度が高い。",overpair:"多くの手に勝っている。価値のためにベット・コール。",tpgk:"価値のためのベットが基本。つながったボードでは守りのチェックも混ぜる。",tpwk:"勝っていることは多いが大きなポットは避けたい。小さく打つかチェック。",mid:"ショーダウンで勝てることがある。チェックやコールで相手のブラフを受ける。",weak:"勝っていることは少ない。安く見るか降りる。",combo:"当たれば強く、今の勝率も高い。大きく打つ・レイズで攻める候補。",fd:"9アウツ。セミブラフとしてベット・レイズも混ぜる。",oesd:"8アウツ。セミブラフの候補。",gut:"4アウツ。小さく打つか、あきらめるか。",ahigh:"役なしでもショーダウンで勝つことがある。無理に打たない。",air:"ショーダウンで勝てない。ブラフに回すか、あきらめる。"};
+const TEX=["dry","paired","low","wet","mono"];
+const TEXNAME={dry:"高いカードの乾いたボード（例 K72・A84）",paired:"ペアボード（例 773・QQ5）",low:"低いボード（例 942・862）",wet:"つながったボード（例 T98・J97）",mono:"同じマーク3枚（モノトーン）"};
+const TEXTIP={dry:"BTNが強い手を多く持つボード。ほぼ全部の手で小さく（33%）打つ。",paired:"BBにはほとんど当たらない。小さく高い頻度で打つ。",low:"BBのレンジにも当たる。大きめのベットとチェックを使い分ける。",wet:"BBに強い手やドローが多い。打つ手を絞り、打つなら大きく。",mono:"フラッシュの有無で手の価値が大きく変わる。小さく打つかチェック。"};
+// [チェック, 33%, 75%]
+const CBET={
+ dry:   {strong:[.2,.7,.1],overpair:[.05,.9,.05],tpgk:[.05,.9,.05],tpwk:[.2,.8,0],mid:[.4,.6,0],weak:[.45,.55,0],combo:[.1,.7,.2],fd:[.2,.7,.1],oesd:[.2,.7,.1],gut:[.25,.75,0],ahigh:[.35,.65,0],air:[.25,.75,0]},
+ paired:{strong:[.3,.6,.1],overpair:[.1,.85,.05],tpgk:[.1,.85,.05],tpwk:[.3,.7,0],mid:[.5,.5,0],weak:[.55,.45,0],combo:[.2,.6,.2],fd:[.3,.6,.1],oesd:[.3,.65,.05],gut:[.35,.65,0],ahigh:[.4,.6,0],air:[.35,.65,0]},
+ low:   {strong:[.15,.35,.5],overpair:[.2,.3,.5],tpgk:[.3,.4,.3],tpwk:[.5,.4,.1],mid:[.7,.3,0],weak:[.8,.2,0],combo:[.2,.3,.5],fd:[.35,.35,.3],oesd:[.35,.35,.3],gut:[.55,.35,.1],ahigh:[.55,.3,.15],air:[.6,.25,.15]},
+ wet:   {strong:[.2,.15,.65],overpair:[.35,.15,.5],tpgk:[.45,.15,.4],tpwk:[.7,.2,.1],mid:[.85,.15,0],weak:[.95,.05,0],combo:[.15,.15,.7],fd:[.4,.2,.4],oesd:[.4,.2,.4],gut:[.65,.15,.2],ahigh:[.75,.1,.15],air:[.8,.05,.15]},
+ mono:  {strong:[.35,.55,.1],overpair:[.35,.6,.05],tpgk:[.45,.55,0],tpwk:[.7,.3,0],mid:[.8,.2,0],weak:[.9,.1,0],combo:[.3,.6,.1],fd:[.4,.55,.05],oesd:[.6,.4,0],gut:[.75,.25,0],ahigh:[.6,.4,0],air:[.8,.2,0]}
+};
+// [フォールド, コール, レイズ]  BTNの33%ベットに対して
+const DEFBASE={strong:[0,.55,.45],overpair:[0,.85,.15],tpgk:[0,.9,.1],tpwk:[.05,.9,.05],mid:[.05,.9,.05],weak:[.25,.7,.05],combo:[0,.5,.5],fd:[0,.8,.2],oesd:[0,.75,.25],gut:[.3,.6,.1],ahigh:[.45,.5,.05],air:[.75,.1,.15]};
+const DEFADJ={wet:{strong:[0,.4,.6],combo:[0,.4,.6],gut:[.25,.6,.15]},mono:{strong:[0,.75,.25],fd:[0,.85,.15],combo:[0,.7,.3],ahigh:[.55,.45,0]},dry:{ahigh:[.35,.6,.05],air:[.8,.05,.15]},paired:{weak:[.35,.6,.05],air:[.8,.05,.15]}};
+const DEF={}; TEX.forEach(t=>{DEF[t]={}; CLS.forEach(c=>DEF[t][c]=(DEFADJ[t]&&DEFADJ[t][c])||DEFBASE[c]);});
+// [チェック, 75%, 150%]  フロップ33%ベット→コール、ターンでBBチェック
+const TURN={strong:[.1,.5,.4],overpair:[.35,.6,.05],tpgk:[.4,.55,.05],tpwk:[.7,.3,0],mid:[.9,.1,0],weak:[.95,.05,0],combo:[.15,.45,.4],fd:[.45,.45,.1],oesd:[.45,.45,.1],gut:[.7,.25,.05],ahigh:[.85,.1,.05],air:[.6,.3,.1]};
+
+// BB：ターンの75%ベットに対して [フォールド, コール, レイズ]
+const TURNDEF={strong:[0,.6,.4],overpair:[0,.9,.1],tpgk:[0,.95,.05],tpwk:[.15,.85,0],mid:[.45,.55,0],weak:[.8,.2,0],combo:[0,.6,.4],fd:[.1,.8,.1],oesd:[.15,.75,.1],gut:[.7,.25,.05],ahigh:[.9,.1,0],air:[.9,0,.1]};
+// BTN：リバー3発目 [チェック, 75%, 150%]
+const RIVERBET={strong:[.05,.45,.5],overpair:[.4,.55,.05],tpgk:[.55,.45,0],tpwk:[.85,.15,0],mid:[.95,.05,0],weak:[1,0,0],combo:[1,0,0],fd:[1,0,0],oesd:[1,0,0],gut:[1,0,0],ahigh:[.85,.1,.05],air:[.45,.3,.25]};
+// BB：リバーの75%ベットに対して [フォールド, コール, オールイン]
+const RIVERDEF={strong:[0,.6,.4],overpair:[.05,.9,.05],tpgk:[.1,.9,0],tpwk:[.35,.65,0],mid:[.65,.35,0],weak:[.9,.1,0],combo:[1,0,0],fd:[1,0,0],oesd:[1,0,0],gut:[1,0,0],ahigh:[.85,.15,0],air:[.95,0,.05]};
+// BTN：Cベット後にチェックレイズされた [フォールド, コール, 3ベット]
+const VSXR={strong:[0,.6,.4],overpair:[0,.85,.15],tpgk:[.05,.9,.05],tpwk:[.35,.65,0],mid:[.6,.4,0],weak:[.85,.15,0],combo:[0,.55,.45],fd:[.05,.8,.15],oesd:[.1,.8,.1],gut:[.6,.35,.05],ahigh:[.85,.15,0],air:[.95,0,.05]};
+// BB：3ベットポットのCベット（先に行動） [チェック, 33%, 75%]
+const TBP_DRY={strong:[.25,.65,.1],overpair:[.1,.85,.05],tpgk:[.1,.85,.05],tpwk:[.35,.65,0],mid:[.55,.45,0],weak:[.6,.4,0],combo:[.2,.6,.2],fd:[.3,.6,.1],oesd:[.3,.6,.1],gut:[.35,.65,0],ahigh:[.4,.6,0],air:[.4,.6,0]};
+const TBP_WET={strong:[.35,.3,.35],overpair:[.3,.4,.3],tpgk:[.5,.35,.15],tpwk:[.75,.25,0],mid:[.85,.15,0],weak:[.9,.1,0],combo:[.3,.3,.4],fd:[.45,.35,.2],oesd:[.45,.35,.2],gut:[.7,.3,0],ahigh:[.75,.25,0],air:[.75,.2,.05]};
+// BB：フロップが両者チェックで進んだ後のターン [チェック, 50%, 100%]
+const PROBE={strong:[.2,.4,.4],overpair:[.3,.5,.2],tpgk:[.25,.6,.15],tpwk:[.45,.55,0],mid:[.55,.45,0],weak:[.75,.25,0],combo:[.2,.4,.4],fd:[.4,.4,.2],oesd:[.4,.45,.15],gut:[.6,.4,0],ahigh:[.85,.15,0],air:[.6,.3,.1]};
+
+// SB vs BB（SBが3bbオープン→BBコール、ポット6bb）。SBは先に行動
+const SBCB_DRY={strong:[.3,.6,.1],overpair:[.15,.8,.05],tpgk:[.15,.8,.05],tpwk:[.4,.6,0],mid:[.6,.4,0],weak:[.65,.35,0],combo:[.25,.55,.2],fd:[.35,.55,.1],oesd:[.35,.55,.1],gut:[.45,.55,0],ahigh:[.5,.5,0],air:[.45,.55,0]};
+const SBCB_WET={strong:[.4,.2,.4],overpair:[.35,.3,.35],tpgk:[.55,.3,.15],tpwk:[.8,.2,0],mid:[.9,.1,0],weak:[.95,.05,0],combo:[.3,.25,.45],fd:[.5,.3,.2],oesd:[.5,.3,.2],gut:[.75,.25,0],ahigh:[.8,.2,0],air:[.8,.15,.05]};
+// BB（後から行動）：SBの33%ベットに対して
+const BBVSB={strong:[0,.6,.4],overpair:[0,.85,.15],tpgk:[0,.9,.1],tpwk:[0,.95,.05],mid:[.05,.9,.05],weak:[.2,.75,.05],combo:[0,.5,.5],fd:[0,.8,.2],oesd:[0,.75,.25],gut:[.25,.6,.15],ahigh:[.4,.55,.05],air:[.7,.1,.2]};
+// BB（後から行動）：SBがチェックしてきた時
+const BBSTAB={strong:[.25,.3,.45],overpair:[.2,.45,.35],tpgk:[.25,.5,.25],tpwk:[.45,.55,0],mid:[.6,.4,0],weak:[.7,.3,0],combo:[.15,.4,.45],fd:[.3,.45,.25],oesd:[.3,.45,.25],gut:[.5,.45,.05],ahigh:[.7,.3,0],air:[.5,.4,.1]};
+
+const NODRAW=CLS.filter(c=>!["combo","fd","oesd","gut"].includes(c));
+const BTN_R=["rfi-btn","r"], BB_C=["bb-btn","c"], BB_3=["bb-btn","r"];
+const fCbet=(c,t)=>CBET[t][c][1], fDefCall=(c,t)=>DEF[t][c][1];
+const POST=[
+ {id:"post-cbet",street:"flop",hero:"BTN",label:"フロップ Cベット（BTN）",keys:["x","s","b"],range:BTN_R,filters:[],texDep:true,table:t=>CBET[t],
+  pot:5.5,bets:{},st:{BB:"チェック"},sub:{s:"1.8bb",b:"4.1bb"},
+  desc:"BTNで2.5bbオープン→BBがコール。フロップでBBがチェック。ポット5.5bb。",
+  situ:(bs,hs)=>`BTNで2.5bbオープン→BBコール。フロップ ${bs} でBBはチェック。手札 ${hs} をどうする？`},
+ {id:"post-def",street:"flop",hero:"BB",label:"フロップ Cベットを受ける（BB）",keys:["f","c","r"],range:BB_C,filters:[],texDep:true,table:t=>DEF[t],
+  pot:5.5,bets:{BTN:1.8},st:{BTN:"ベット"},sub:{c:"1.8bb",r:"6bb"},
+  desc:"BBでBTNのオープンにコール。フロップでチェックしたらBTNが33%（1.8bb）ベット。レイズは6.4bb。",
+  situ:(bs,hs)=>`BTNのオープンにコール。フロップ ${bs} でBTNが1.8bb（33%）ベット。手札 ${hs} をどうする？`},
+ {id:"post-xr",street:"flop",hero:"BTN",label:"フロップ チェックレイズを受ける（BTN）",keys:["f","c","r"],range:BTN_R,filters:[[3,fCbet]],table:()=>VSXR,
+  pot:5.5,bets:{BTN:1.8,BB:6},st:{BB:"レイズ"},sub:{c:"4.2bb",r:"15bb"},lbl:{r:"3ベット"},
+  desc:"BTNで33%（1.8bb）Cベットしたら、BBに6.4bbへチェックレイズされた。Cベットした手だけが配られる。",
+  situ:(bs,hs)=>`フロップ ${bs} で1.8bbベット → BBが6.4bbにチェックレイズ。手札 ${hs} をどうする？`},
+ {id:"post-3bp",street:"flop",hero:"BB",label:"3ベットポット Cベット（BB）",keys:["x","s","b"],range:BB_3,filters:[],texDep:true,table:t=>(t==="dry"||t==="paired")?TBP_DRY:TBP_WET,
+  pot:22.5,bets:{},st:{BTN:"これから"},sub:{s:"7.4bb",b:"16.9bb"},
+  desc:"BBで11bbに3ベット→BTNがコール。ポット22.5bbで、ポジションが悪いあなたが先に行動。乾いた高いボード・ペアボードとそれ以外で表が変わる。",
+  situ:(bs,hs)=>`BBで3ベット→BTNコール（ポット22.5bb）。フロップ ${bs}、あなたが先に行動。手札 ${hs} をどうする？`},
+ {id:"post-sbcb",street:"flop",hero:"SB",villain:"BB",label:"SB vs BB Cベット（SB）",keys:["x","s","b"],range:["rfi-sb","r"],filters:[],texDep:true,table:t=>(t==="dry"||t==="paired")?SBCB_DRY:SBCB_WET,
+  pot:6,bets:{},st:{BB:"これから"},sub:{s:"2bb",b:"4.5bb"},
+  desc:"SBで3bbオープン→BBがコール。ポット6bb。SBはポジションが悪く先に行動するので、BTNの時よりチェックが多い。",
+  situ:(bs,hs)=>`SBで3bbオープン→BBコール。フロップ ${bs}、あなた（SB）から行動。手札 ${hs} をどうする？`},
+ {id:"post-bbvsb",street:"flop",hero:"BB",villain:"SB",label:"SB vs BB Cベットを受ける（BB）",keys:["f","c","r"],range:["bb-sb","c"],filters:[],table:()=>BBVSB,
+  pot:6,bets:{SB:2},st:{SB:"ベット"},sub:{c:"2bb",r:"7bb"},
+  desc:"SBのオープンにコール。SBがフロップで33%（2bb）ベット。BBはポジションが良いので、BTN相手の時より広く守れる。",
+  situ:(bs,hs)=>`SBのオープンにコール。フロップ ${bs} でSBが2bb（33%）ベット。手札 ${hs} をどうする？`},
+ {id:"post-bbstab",street:"flop",hero:"BB",villain:"SB",label:"SB vs BB チェックされた（BB）",keys:["x","s","b"],range:["bb-sb","c"],filters:[],table:()=>BBSTAB,
+  pot:6,bets:{},st:{SB:"チェック"},sub:{s:"2bb",b:"4.5bb"},
+  desc:"SBのオープンにコール。SBがフロップでチェックしてきた。SBの強い手は多くがベットしているので、BBは広く打てる。",
+  situ:(bs,hs)=>`SBのオープンにコール。フロップ ${bs} でSBはチェック。手札 ${hs} をどうする？`},
+ {id:"post-turn",street:"turn",hero:"BTN",label:"ターン 2発目（BTN）",keys:["x","b","o"],range:BTN_R,filters:[[3,fCbet]],table:()=>TURN,
+  pot:9.1,bets:{},st:{BB:"チェック"},sub:{b:"6.8bb",o:"13.7bb"},
+  desc:"フロップで33%ベット→BBがコール。ターンでBBがチェック。ポット9.1bb。",
+  situ:(bs,hs)=>`フロップ33%ベットにBBがコール。ターン ${bs} でBBはチェック。手札 ${hs} をどうする？`},
+ {id:"post-turndef",street:"turn",hero:"BB",label:"ターン 2発目を受ける（BB）",keys:["f","c","r"],range:BB_C,filters:[[3,fDefCall]],table:()=>TURNDEF,
+  pot:9.1,bets:{BTN:6.8},st:{BTN:"ベット"},sub:{c:"6.8bb",r:"20bb"},
+  desc:"フロップのCベットにコール。ターンでチェックしたらBTNが75%（6.8bb）ベット。",
+  situ:(bs,hs)=>`フロップのCベットにコール。ターン ${bs} でBTNが6.8bb（75%）ベット。手札 ${hs} をどうする？`},
+ {id:"post-probe",street:"turn",hero:"BB",label:"ターン プローブ（BB）",keys:["x","m","p"],range:BB_C,filters:[],table:()=>PROBE,
+  pot:5.5,bets:{},st:{BTN:"これから"},sub:{m:"2.8bb",p:"5.5bb"},
+  desc:"フロップはBTNもチェックして進んだ。BTNは強い手をあまり持っていないので、BBから打つ頻度が高い。",
+  situ:(bs,hs)=>`フロップは両者チェック。ターン ${bs}、あなた（BB）から行動。手札 ${hs} をどうする？`},
+ {id:"post-river",street:"river",hero:"BTN",label:"リバー 3発目（BTN）",keys:["x","b","o"],range:BTN_R,filters:[[3,fCbet],[4,c=>TURN[c][1]]],table:()=>RIVERBET,
+  pot:22.7,bets:{},st:{BB:"チェック"},sub:{b:"17bb",o:"34bb"},
+  desc:"フロップ33%・ターン75%とベットし、どちらもBBがコール。リバーでBBがチェック。ポット22.7bb。強い手と外れたドローで打ち、中くらいの手はチェック。",
+  situ:(bs,hs)=>`フロップ・ターンとベットしてコールされた。リバー ${bs} でBBはチェック。手札 ${hs} をどうする？`},
+ {id:"post-riverdef",street:"river",hero:"BB",label:"リバー ベットを受ける（BB）",keys:["f","c","r"],range:BB_C,filters:[[3,fDefCall],[4,c=>TURNDEF[c][1]]],table:()=>RIVERDEF,
+  pot:22.7,bets:{BTN:17},st:{BTN:"ベット"},sub:{c:"17bb",r:"88.9bb"},lbl:{r:"オールイン"},
+  desc:"フロップ・ターンとコールして、リバーでBTNが75%（17bb）ベット。相手のブラフにだけ勝てる手で、どこまで受けるかの練習。",
+  situ:(bs,hs)=>`フロップ・ターンとコール。リバー ${bs} でBTNが17bb（75%）ベット。手札 ${hs} をどうする？`}
+];
+POST.forEach(s=>{s.kind="post"; s.villain=s.villain||(s.hero==="BTN"?"BB":"BTN"); s.classes=s.street==="river"?NODRAW:CLS;});
+const RIVERTIP={air:"ドローが外れた・役なしの手。ショーダウンで勝てないので、打つならブラフ、受けるなら降りる。",ahigh:"ショーダウンで勝つこともあるが、打っても強い手は降りない。チェックや降りが中心。",mid:"相手のブラフにだけ勝てる手。打っても降ろせる相手がいない。"};
+const ALL=SC.concat(POST); const SCBY={}; ALL.forEach(s=>SCBY[s.id]=s);
+
+/* ---------- 役の判定 ---------- */
+function hasStraight(rc,need){ // need: 1枚以上含むべきランク集合
+  for(let lo=1;lo<=10;lo++){
+    let ok=true, inc=false;
+    for(let x=lo;x<lo+5;x++){ const v=x===1?14:x; if(!rc[v]){ok=false;break;} if(need.includes(v)) inc=true; }
+    if(ok&&inc) return true;
+  }
+  return false;
+}
+function classify(hole,board){
+  const all=hole.concat(board), rc={}, sc={}, bc={};
+  all.forEach(c=>{rc[c.v]=(rc[c.v]||0)+1; sc[c.s]=(sc[c.s]||0)+1;});
+  board.forEach(c=>bc[c.v]=(bc[c.v]||0)+1);
+  const hv=hole.map(c=>c.v);
+  for(const s in sc) if(sc[s]>=5 && hole.some(c=>c.s===s)) return "strong";
+  if(hasStraight(rc,hv)) return "strong";
+  const [a,b]=hv;
+  if(a===b && bc[a]) return "strong";
+  if(hv.some(v=>bc[v]>=2)) return "strong";
+  if(a!==b && bc[a] && bc[b]) return "strong";
+  const dist=Object.keys(bc).map(Number).sort((x,y)=>y-x), top=dist[0], sec=dist[1]||0;
+  let made=null;
+  if(a===b) made= a>top?"overpair": a>sec?"mid":"weak";
+  else if(hv.includes(top)){ const k=a===top?b:a; made= k>=11?"tpgk":"tpwk"; }
+  else if(hv.includes(sec)) made="mid";
+  else if(hv.some(v=>bc[v])) made="weak";
+  let fd=false, outs=0;
+  if(board.length<5){
+    for(const s in sc) if(sc[s]===4 && hole.some(c=>c.s===s)) fd=true;
+    for(let x=2;x<=14;x++){ if(rc[x]) continue; rc[x]=1; if(hasStraight(rc,hv)) outs++; delete rc[x]; }
+  }
+  if(made){
+    if(fd && made!=="overpair") return "combo";
+    if(made==="weak" && outs>=2) return "combo";
+    return made;
+  }
+  if(fd && outs>=1) return "combo";
+  if(fd) return "fd"; if(outs>=2) return "oesd"; if(outs===1) return "gut";
+  return Math.max(a,b)>=13?"ahigh":"air";
+}
+function texture(f){
+  const v=f.map(c=>c.v).sort((x,y)=>y-x), su=f.map(c=>c.s);
+  if(v[0]===v[1]||v[1]===v[2]) return "paired";
+  if(su[0]===su[1]&&su[1]===su[2]) return "mono";
+  const span=v[0]-v[2], twoTone=new Set(su).size===2;
+  if(v[0]<=13 && (span<=4 || (twoTone&&span<=5&&v[0]<=12))) return "wet";
+  if(v[0]>=12) return "dry";
+  return "low";
+}
+
+/* ---------- ソルバー計算結果（solved.js） ---------- */
+const SOL= (typeof SOLVED!=="undefined" && SOLVED) || {};
+const B64="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", B64I={};
+[...B64].forEach((ch,i)=>B64I[ch]=i);
+const CARDID=[]; // 初回のdecodeEntryで作る（cardは後で定義されるため）
+const COMBO=[]; for(let i=1;i<52;i++) for(let j=0;j<i;j++) COMBO[i*(i-1)/2+j]=[i,j];
+const parseBoard=b=>{const o=[]; for(let i=0;i<b.length;i+=2) o.push(card(b[i],b[i+1])); return o;};
+const sameCard=(a,b)=>a.r===b.r&&a.s===b.s;
+function decodeEntry(e){
+  if(e.h) return e;
+  if(!CARDID.length) "23456789TJQKA".split("").forEach(r=>"cdhs".split("").forEach(su=>CARDID.push(card(r,su))));
+  e.h=[]; e.board=parseBoard(e.b);
+  for(let k=0;k<e.d.length;k+=5){
+    const n=B64I[e.d[k]]*64+B64I[e.d[k+1]], [i,j]=COMBO[n];
+    const f1=B64I[e.d[k+3]]/63, f2=B64I[e.d[k+4]]/63;
+    e.h.push({hole:[CARDID[i],CARDID[j]], w:B64I[e.d[k+2]]/63, f:[f1,f2,Math.max(0,1-f1-f2)]});
+  }
+  return e;
+}
+const boardText=e=>e.b.replace(/(.)(.)/g,(m,r,s)=>r+SUITS[s]);
+// 盤面の手を「手の強さ」ごとに、到達重みで平均した頻度
+function classAgg(sc,e){
+  const agg={};
+  e.h.forEach(x=>{ if(x.w<=0) return; const cl=classify(x.hole,e.board); const a=agg[cl]||(agg[cl]={w:0,f:[0,0,0]}); a.w+=x.w; x.f.forEach((v,i)=>a.f[i]+=v*x.w); });
+  let tot=0; for(const cl in agg){ tot+=agg[cl].w; agg[cl].f=agg[cl].f.map(v=>v/agg[cl].w); }
+  for(const cl in agg) agg[cl].share=agg[cl].w/tot;
+  return agg;
+}
+function handAgg(e){ // 169マスごと
+  const o={};
+  e.h.forEach(x=>{ if(x.w<=0) return; const n=holeName(x.hole); const a=o[n]||(o[n]={w:0,f:[0,0,0],list:[]}); a.w+=x.w; x.f.forEach((v,i)=>a.f[i]+=v*x.w); a.list.push(x); });
+  for(const n in o) o[n].f=o[n].f.map(v=>v/o[n].w);
+  return o;
+}
+function solvedSub(sc,e){
+  const sub={f:"F",x:"X"}, k=sc.keys, bb=v=>+(v/10).toFixed(1)+"bb";
+  if(k[0]==="x"){ sub[k[1]]=k[1].toUpperCase()+" ・ "+bb(e.a[1]); sub[k[2]]=k[2].toUpperCase()+" ・ "+bb(e.a[2]); }
+  else { const mine=(sc.bets[sc.hero]||0)*10; sub.c="C ・ "+bb(e.a[1]-mine); sub.r="R ・ "+bb(e.a[2]); }
+  return sub;
+}
+function buildSolved(sc, hd){
+  const list=SOL[sc.id]; let e, x;
+  if(hd){
+    const known=hd.board.slice(0,hd.nb||0);
+    const cand=[];
+    list.forEach(en=>{ decodeEntry(en);
+      if(!known.every((c,i)=>sameCard(c,en.board[i]))) return;
+      if(en.board.some(c=>hd.hole.some(h=>sameCard(c,h)))) return;
+      const hit=en.h.find(y=>y.hole.every(c=>hd.hole.some(h=>sameCard(c,h))));
+      if(hit) cand.push([en,hit]);
+    });
+    if(!cand.length) return null;
+    const pref=cand.filter(([en,hit])=>hit.w>0); const pool=pref.length?pref:cand;
+    [e,x]=pool[Math.floor(Math.random()*pool.length)];
+    // ハンドのボードを計算済みのものに合わせる（残りは配り直し）
+    const used=hd.hole.concat(e.board), deck=[];
+    R.split("").forEach(r=>SK.forEach(s=>{ if(!used.some(c=>c.r===r&&c.s===s)) deck.push(card(r,s)); }));
+    for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]];}
+    hd.board=e.board.concat(deck).slice(0,5); hd.nb=e.board.length;
+  }else{
+    e=decodeEntry(list[Math.floor(Math.random()*list.length)]);
+    const border=selDeal.value==="border";
+    let tot=0; const ws=e.h.map(y=>{let w=y.w; if(border&&Math.max(...y.f)>=0.9) w*=0.15; tot+=w; return w;});
+    let r=Math.random()*tot; x=e.h[e.h.length-1];
+    for(let i=0;i<e.h.length;i++){ r-=ws[i]; if(r<=0){x=e.h[i];break;} }
+  }
+  const hole=x.hole, board=e.board, tex=texture(board.slice(0,3)), cls=classify(hole,board);
+  const freq={}; sc.keys.forEach((k,i)=>freq[k]=x.f[i]);
+  const seats=baseSeats();
+  ORDER.forEach(p=>{ seats[p].bet=sc.bets[p]||0; if(p!==sc.hero&&p!==sc.villain){seats[p].folded=true; seats[p].st="フォールド";} });
+  if(sc.keys[0]==="f") seats[sc.villain].bet=e.a[1]/10;
+  seats[sc.villain].st=sc.st[sc.villain]||""; seats[sc.hero].st="あなた";
+  const hs=`<span class="hn">${cardsText(hole)}</span>`, bs=`<span class="hn">${cardsText(board)}</span>`;
+  const tip=(sc.street==="river"&&RIVERTIP[cls]) || CLSTIP[cls];
+  return {
+    sc, keys:sc.keys, freq, hole, board, seats, potBase:sc.pot, tex, cls, entry:e, solved:true,
+    handName: hole.map(c=>c.r+c.sym).join(""),
+    lbl:sc.lbl||{}, sub:solvedSub(sc,e), situ:sc.situ(bs,hs),
+    detail:`あなたの手は<b>${CLSNAME[cls]}</b>。ソルバーがこのボードのこの手札（マークまで同じ）で選ぶ頻度で採点。`,
+    tip,
+    right: el=>renderSolvedStrat(el,sc,e,cls,true)
+  };
+}
+function renderSolvedStrat(el,sc,e,hl,compact){
+  const agg=classAgg(sc,e);
+  let html=`<div class="strat">`;
+  if(compact) html+=`<div style="font-size:12px;color:var(--muted);margin-bottom:2px">このボード ${boardText(e)} での、手の強さ別の平均（ソルバー）</div>`;
+  sc.classes.concat(CLS.filter(c=>!sc.classes.includes(c))).forEach(cl=>{
+    const a=agg[cl]; if(!a) return;
+    html+=`<div class="row${cl===hl?" hl":""}"><span class="nm" title="${CLSNAME[cl]}（レンジの${Math.round(a.share*100)}%）">${CLSNAME[cl]}</span><div class="bar">`+
+      sc.keys.map((k,i)=>a.f[i]>0.005?`<div style="flex:${a.f[i]};background:${ACT[k].color}">${a.f[i]>=0.2?pct(a.f[i]):""}</div>`:"").join("")+`</div></div>`;
+  });
+  el.innerHTML=html+"</div>";
+}
+function keysBg(keys,f){
+  let acc=0; const parts=[];
+  keys.forEach((k,i)=>{ const a=acc*100, b=(acc+f[i])*100; acc+=f[i]; if(f[i]>0.005) parts.push(`${ACT[k].color} ${a}% ${b}%`); });
+  return parts.length===1? parts[0].split(" ")[0] : `linear-gradient(90deg,${parts.join(",")})`;
+}
+function renderPostGrid(el,sc,e,hl,onPick){
+  const ag=handAgg(e); el.innerHTML="";
+  HANDS.forEach(h=>{
+    const a=ag[h.name], d=document.createElement("div");
+    d.className="cell lt"+(a?"":" na")+(h.name===hl?" hl":""); d.textContent=h.name;
+    if(a){ d.style.background=keysBg(sc.keys,a.f); if(onPick){d.tabIndex=0; d.setAttribute("role","button"); d.onclick=()=>onPick(h.name); d.onkeydown=ev=>{if(ev.key==="Enter")onPick(h.name);};} }
+    el.appendChild(d);
+  });
+  return ag;
+}
+
+/* ---------- 保存 ---------- */
+const KEY="gto-dojo-v1";
+const DEFSET={sc:"mix-all",deal:"border",rng:false,auto:false,snd:true,mode:"spot"};
+let S={n:0,ok:0,streak:0,best:0,loss:0,per:{},miss:[],set:Object.assign({},DEFSET)};
+try{const raw=localStorage.getItem(KEY); if(raw){const o=JSON.parse(raw); S=Object.assign(S,o); S.set=Object.assign({},DEFSET,o.set||{});}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+
+/* ---------- 要素 ---------- */
+const $=id=>document.getElementById(id);
+const selSc=$("selSc"), selDeal=$("selDeal"), chkRng=$("chkRng"), chkAuto=$("chkAuto"), chkSnd=$("chkSnd");
+function fillSelect(sel, withMix){
+  sel.innerHTML="";
+  if(withMix){
+    const g=document.createElement("optgroup"); g.label="ランダム";
+    [["mix-all","すべての場面"],["mix-pre","プリフロップだけ"],["mix-rfi","オープンだけ"],["mix-vs","オープンされた後だけ"],["mix-post","フロップ以降だけ"],["mix-flop","フロップだけ"],["mix-turn","ターンだけ"],["mix-river","リバーだけ"],["mix-sb","SBが関わる場面だけ"]].forEach(([v,t])=>g.appendChild(new Option(t,v)));
+    sel.appendChild(g);
+  }
+  [["rfi","プリフロップ：最初に参加（オープン）"],["vs","プリフロップ：オープンされた後"],["vs3","プリフロップ：3ベットされた後"],["flop","フロップ"],["turn","ターン"],["river","リバー"]].forEach(([k,t])=>{
+    const g=document.createElement("optgroup"); g.label=t;
+    ALL.filter(s=>s.kind===k||s.street===k).forEach(s=>g.appendChild(new Option(s.label,s.id)));
+    sel.appendChild(g);
+  });
+}
+fillSelect(selSc,true); fillSelect($("selChart"),false);
+selSc.value=S.set.sc; if(!selSc.value) selSc.value="mix-all";
+selDeal.value=S.set.deal; chkRng.checked=S.set.rng; chkAuto.checked=S.set.auto; chkSnd.checked=S.set.snd;
+const selMode=$("selMode"); selMode.value=S.set.mode==="hand"?"hand":"spot"; $("scWrap").hidden=selMode.value==="hand";
+if(typeof S.loss!=="number") S.loss=0;
+TEX.forEach(t=>$("selTex").appendChild(new Option(TEXNAME[t],t)));
+
+/* ---------- チップの絵 ---------- */
+const CHIPCOL=[["#d2473c","#8f2a22"],["#2f64c8","#1c3e80"],["#2a2f2c","#0f1210"],["#2f9a5c","#1b5e37"]];
+function chipsSVG(amt, small){
+  const stacks= small?1 : amt<3?1 : amt<8?2 : 3;
+  const per= small? Math.max(1,Math.min(5,Math.ceil(amt))) : Math.max(1,Math.min(7,Math.round(amt/stacks/(amt<3?0.6:1.6))));
+  const rx=small?9:15, ry=small?3.6:6, gap=small?3.2:5, sw=rx*2+4;
+  const W=stacks*sw+2, H=per*gap+ry*2+6;
+  let g="";
+  for(let s=0;s<stacks;s++){
+    const cx=rx+2+s*sw, n=Math.max(1,per-(s===stacks-1&&stacks>1?Math.floor(per/3):0));
+    const [top,side]=CHIPCOL[(s+(small?Math.round(amt):0))%CHIPCOL.length];
+    for(let i=0;i<n;i++){
+      const cy=H-ry-4-i*gap;
+      g+=`<ellipse cx="${cx}" cy="${cy+gap*0.7}" rx="${rx}" ry="${ry}" fill="${side}"/>`+
+         `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${top}" stroke="rgba(0,0,0,.35)" stroke-width=".6"/>`+
+         `<ellipse cx="${cx}" cy="${cy}" rx="${rx*0.68}" ry="${ry*0.62}" fill="none" stroke="#fff" stroke-width="${small?1:1.4}" stroke-dasharray="${small?'2 1.8':'2.6 2.3'}"/>`;
+    }
+  }
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg>`;
+}
+
+/* ---------- 卓 ---------- */
+const SUITS={s:"♠",h:"♥",d:"♦",c:"♣"}, SK=["s","h","d","c"];
+function card(r,s){return {r,s,v:RV[r],sym:SUITS[s]};}
+function seatPos(k){ const a=(90+k*60)*Math.PI/180; return {x:50+44*Math.cos(a), y:50+40*Math.sin(a)}; }
+function cardHTML(c,cls){return `<div class="card ${cls}"><span class="rk s-${c.s}">${c.r==="T"?"10":c.r}</span><span class="su s-${c.s}">${c.sym}</span></div>`;}
+function renderTable(st){
+  const t=$("table"); t.innerHTML='<div class="felt"></div>';
+  const hi=ORDER.indexOf(st.hero);
+  let pot=st.potBase||0;
+  ORDER.forEach(p=>pot+=st.seats[p].bet);
+  ORDER.forEach((p,idx)=>{
+    const s0=st.seats[p], k=(idx-hi+6)%6, pos=seatPos(k);
+    const s=document.createElement("div");
+    s.className="seat"+(p===st.hero?" hero":"")+(s0.folded?" folded":"");
+    s.style.left=pos.x+"%"; s.style.top=(pos.y+(k===0?8:0))+"%";
+    s.innerHTML=`<span class="tag">${p}</span><span class="st">${s0.st}</span>`;
+    t.appendChild(s);
+    if(s0.bet>0){
+      const b=document.createElement("div"); b.className="bet";
+      const bp= k===0? {x:74,y:76} : {x:50+(pos.x-50)*0.62, y:50+(pos.y-50)*0.58};
+      b.style.left=bp.x+"%"; b.style.top=bp.y+"%"; b.innerHTML=chipsSVG(s0.bet,true)+`<span>${+s0.bet.toFixed(1)}bb</span>`; t.appendChild(b);
+    }
+    if(p==="BTN"){
+      const d=document.createElement("div"); d.className="dealer"; d.textContent="D";
+      d.style.left=(50+(pos.x-50)*0.74+(k===0?-14:5))+"%"; d.style.top=(50+(pos.y-50)*0.74)+"%"; t.appendChild(d);
+    }
+  });
+  const potEl=document.createElement("div"); potEl.className="pot";
+  potEl.style.top= st.board? "25%" : "38%";
+  potEl.innerHTML=chipsSVG(pot,false)+`<div>ポット<b>${+pot.toFixed(1)}bb</b></div>`; t.appendChild(potEl);
+  if(st.board){ const bd=document.createElement("div"); bd.className="board"; bd.innerHTML=st.board.map(c=>cardHTML(c,"sm")).join(""); t.appendChild(bd); }
+  const hole=document.createElement("div"); hole.className="hole"; hole.innerHTML=st.hole.map(c=>cardHTML(c,"deal")).join(""); t.appendChild(hole);
+}
+function makeCards(h){
+  const a=Math.floor(Math.random()*4); let b;
+  if(h.i===h.j||h.i>h.j){ do{b=Math.floor(Math.random()*4);}while(b===a); } else b=a;
+  const hiR= h.i<=h.j? R[h.i]:R[h.j], loR= h.i<=h.j? R[h.j]:R[h.i];
+  return [card(hiR,SK[a]),card(loR,SK[b])];
+}
+function cardsText(cs){return cs.map(c=>`<span class="${c.s==="h"?"st-red":c.s==="d"?"st-blue":c.s==="c"?"st-green":""}">${c.r}${c.sym}</span>`).join("");}
+
+/* ---------- 出題 ---------- */
+let cur=null, autoTimer=null;
+function pickScenario(){
+  const v=selSc.value;
+  const pool= v==="mix-all"?ALL : v==="mix-pre"?SC : v==="mix-rfi"?SC.filter(s=>s.kind==="rfi") : v==="mix-vs"?SC.filter(s=>s.kind==="vs"||s.kind==="vs3") : v==="mix-post"?POST : v==="mix-flop"?POST.filter(s=>s.street==="flop") : v==="mix-turn"?POST.filter(s=>s.street==="turn") : v==="mix-river"?POST.filter(s=>s.street==="river") : v==="mix-sb"?ALL.filter(s=>s.hero==="SB"||s.villain==="SB") : [SCBY[v]];
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+function pickWeighted(weightFn){
+  let tot=0; const w=HANDS.map(h=>{const x=weightFn(h); tot+=x; return x;});
+  let r=Math.random()*tot;
+  for(let k=0;k<HANDS.length;k++){ r-=w[k]; if(r<=0) return HANDS[k]; }
+  return HANDS[HANDS.length-1];
+}
+function baseSeats(){const o={}; ORDER.forEach(p=>o[p]={bet:p==="SB"?0.5:(p==="BB"?1:0),folded:false,st:"これから"}); return o;}
+
+function holeName(hole){
+  const [a,b]=hole, hi=a.v>=b.v?a:b, lo=a.v>=b.v?b:a;
+  return hi.r===lo.r? hi.r+lo.r : hi.r+lo.r+(hi.s===lo.s?"s":"o");
+}
+function buildPre(sc, fixedHole){
+  const border=selDeal.value==="border";
+  const h= fixedHole? HANDS.find(x=>x.name===holeName(fixedHole))
+    : pickWeighted(x=>{let w=x.combos*sc.dom[x.name]; if(border&&w>0) w*=sc.border[x.name]?1:0.12; return w;});
+  const seats=baseSeats(), hi=ORDER.indexOf(sc.hero);
+  ORDER.forEach((p,idx)=>{
+    if(p===sc.hero){seats[p].st="あなた"; return;}
+    if(p===sc.villain){seats[p].st=sc.kind==="vs3"?"3ベット":"オープン"; return;}
+    if(sc.kind==="vs3"||idx<hi){seats[p].folded=true; seats[p].st="フォールド"; if(p!=="SB"&&p!=="BB") seats[p].bet=0;}
+  });
+  if(sc.villain) seats[sc.villain].bet=sc.open;
+  if(sc.kind==="vs3") seats[sc.hero].bet=sc.heroBet;
+  const f=sc.freq[h.name];
+  const keys= sc.kind==="rfi"?["f","r"]:["f","c","r"];
+  const nm=`<span class="hn">${h.name}</span>`;
+  return {
+    sc, keys, freq:f, hole:fixedHole||makeCards(h), seats, handName:h.name,
+    lbl:{r:sc.raiseLbl}, sub:{f:"F",c:"C ・ "+sc.open+"bb",r:"R ・ "+sc.raiseAmt},
+    situ: sc.kind==="rfi" ? `あなたは<b>${sc.hero}</b>。前の人は全員フォールド。手札 ${nm} をどうする？`
+        : sc.kind==="vs3" ? `<b>${sc.hero}</b>で${sc.heroBet}bbにオープン → <b>${sc.villain}</b>が${sc.open}bbに3ベット。手札 ${nm} をどうする？`
+        : `<b>${sc.villain}</b>が${sc.open}bbにオープン。あなたは<b>${sc.hero}</b>。手札 ${nm} をどうする？`,
+    detail:`${h.name}（${sc.label}）`,
+    right: el=>{el.innerHTML='<div class="rgrid mini"></div>'; renderGrid(el.firstChild,sc,h.name,null);}
+  };
+}
+
+function buildPost(sc, fixed){
+  if(SOL[sc.id]){ const sv=buildSolved(sc,fixed); if(sv) return sv; }
+  const [rid,rkey]=sc.range, rangeSc=SCBY[rid];
+  const nb= sc.street==="river"?5 : sc.street==="turn"?4 : 3;
+  const border=selDeal.value==="border";
+  let hole,board,tex,cls,freqArr;
+  if(fixed){
+    hole=fixed.hole; board=fixed.board.slice(0,nb); fixed.nb=nb; tex=texture(board.slice(0,3)); cls=classify(hole,board); freqArr=sc.table(tex)[cls];
+  }
+  else for(let tries=0;tries<150;tries++){
+    const h=pickWeighted(x=>x.combos*rangeSc.freq[x.name][rkey]);
+    hole=makeCards(h);
+    const deck=[]; R.split("").forEach(r=>SK.forEach(s=>{ if(!hole.some(c=>c.r===r&&c.s===s)) deck.push(card(r,s)); }));
+    for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]];}
+    board=deck.slice(0,nb);
+    tex=texture(board.slice(0,3));
+    // それまでの通りで実際にその行動を取った手だけ残す
+    let keep=true;
+    for(const [n,fn] of sc.filters){ if(Math.random()>fn(classify(hole,board.slice(0,n)),tex)){keep=false;break;} }
+    if(!keep && tries<149) continue;
+    cls=classify(hole,board);
+    freqArr=sc.table(tex)[cls];
+    if(border && Math.max(...freqArr)>=0.9 && Math.random()<0.8 && tries<149) continue;
+    break;
+  }
+  const freq={}; sc.keys.forEach((k,i)=>freq[k]=freqArr[i]);
+  const seats=baseSeats();
+  ORDER.forEach(p=>{ seats[p].bet=sc.bets[p]||0; if(p!==sc.hero&&p!==sc.villain){seats[p].folded=true; seats[p].st="フォールド";} });
+  seats[sc.villain].st=sc.st[sc.villain]||"";
+  seats[sc.hero].st="あなた";
+  const hs=`<span class="hn">${cardsText(hole)}</span>`, bs=`<span class="hn">${cardsText(board)}</span>`;
+  const sub={f:"F",x:"X"}; sc.keys.forEach(k=>{ if(sc.sub[k]) sub[k]=k.toUpperCase()+" ・ "+sc.sub[k]; });
+  const tip= (sc.street==="river"&&RIVERTIP[cls]) || CLSTIP[cls];
+  return {
+    sc, keys:sc.keys, freq, hole, board, seats, potBase:sc.pot, tex, cls,
+    handName: hole.map(c=>c.r+c.sym).join(""),
+    lbl:sc.lbl||{}, sub, situ:sc.situ(bs,hs),
+    detail:`あなたの手は<b>${CLSNAME[cls]}</b>、${nb>3?"フロップの形":"ボード"}は<b>${TEXNAME[tex]}</b>。`,
+    tip:`${tip}${(sc.id==="post-cbet")?" "+TEXTIP[tex]:""}`,
+    right: el=>renderStrat(el,sc,tex,cls,true)
+  };
+}
+
+function actLabel(c,k){return (c.lbl&&c.lbl[k])||ACT[k].label;}
+/* ---------- 1ハンドを通しで ---------- */
+let hand=null;
+const pickR=opts=>{let r=Math.random(); for(const [p,o] of opts){ r-=p; if(r<=0) return o; } return opts[opts.length-1][1];};
+const NOSPOT="ここから先の場面はまだ用意していないので、ハンド終了。";
+const FLOW={
+ "rfi-btn":{r:()=>pickR([[.4,{end:"SB・BBともフォールド。ブラインドを獲得。"}],[.12,{id:"btn-3b",msg:"BBが11bbに3ベットしてきた。"}],[.48,{id:"post-cbet",msg:"BBがコール。フロップへ。"}]])},
+ "bb-btn":{c:()=>pickR([[.6,{id:"post-def",msg:"コール。フロップでBTNがベットしてきた。"}],[.4,{id:"post-probe",msg:"コール。フロップはBTNもチェックして、ターンへ。"}]]),
+           r:()=>pickR([[.5,{end:"BTNがフォールド。ポットを獲得。"}],[.5,{id:"post-3bp",msg:"BTNがコール。3ベットポットのフロップへ。"}]])},
+ "rfi-sb":{r:()=>pickR([[.35,{end:"BBがフォールド。ブラインドを獲得。"}],[.15,{id:"sb-3b",msg:"BBが10bbに3ベットしてきた。"}],[.5,{id:"post-sbcb",msg:"BBがコール。フロップへ。"}]])},
+ "bb-sb":{c:()=>pickR([[.55,{id:"post-bbvsb",msg:"コール。フロップでSBがベットしてきた。"}],[.45,{id:"post-bbstab",msg:"コール。フロップでSBはチェック。"}]])},
+ "post-cbet":{s:()=>pickR([[.35,{end:"BBがフォールド。ポットを獲得。"}],[.5,{id:"post-turn",msg:"BBがコール。ターンへ。"}],[.15,{id:"post-xr",msg:"BBが6.4bbにチェックレイズしてきた。"}]]),
+              b:()=>pickR([[.5,{end:"BBがフォールド。ポットを獲得。"}],[.5,{id:"post-turn",msg:"BBがコール。ターンへ。"}]])},
+ "post-turn":{b:()=>pickR([[.45,{end:"BBがフォールド。ポットを獲得。"}],[.55,{id:"post-river",msg:"BBがコール。リバーへ。"}]]),
+              o:()=>pickR([[.55,{end:"BBがフォールド。ポットを獲得。"}],[.45,{id:"post-river",msg:"BBがコール。リバーへ。"}]])},
+ "post-def":{c:()=>pickR([[.55,{id:"post-turndef",msg:"コール。ターンでBTNがまたベットしてきた。"}],[.45,{end:"コール。ターンはBTNがチェック。"+NOSPOT}]])},
+ "post-turndef":{c:()=>pickR([[.45,{id:"post-riverdef",msg:"コール。リバーでBTNがベットしてきた。"}],[.55,{end:"コール。リバーは両者チェックでショーダウン。"}]])},
+ "post-river":{x:()=>({end:"チェックしてショーダウン。"}),b:()=>({end:"ベットしてハンド終了（相手の反応は省略）。"}),o:()=>({end:"ベットしてハンド終了（相手の反応は省略）。"})},
+ "post-riverdef":{c:()=>({end:"コールしてショーダウン。"})}
+};
+function flowNext(id,k){
+  const fn=FLOW[id]&&FLOW[id][k];
+  if(fn) return fn();
+  if(k==="f") return {end:"フォールドしてハンド終了。"};
+  if(k==="x") return {end:"チェックで進めた。"+NOSPOT};
+  return {end:NOSPOT};
+}
+function startHand(){
+  const id=pickR([[.35,"rfi-btn"],[.35,"bb-btn"],[.15,"rfi-sb"],[.15,"bb-sb"]]);
+  const c=buildPre(SCBY[id]);
+  const deck=[]; R.split("").forEach(r=>SK.forEach(s=>{ if(!c.hole.some(x=>x.r===r&&x.s===s)) deck.push(card(r,s)); }));
+  for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]];}
+  hand={hole:c.hole, board:deck.slice(0,5), nb:0, steps:[]};
+  present(c,"新しいハンド");
+}
+function continueHand(){
+  const nx=cur.next, sc=SCBY[nx.id];
+  const c= sc.kind==="post"? buildPost(sc,hand) : buildPre(sc,hand.hole);
+  present(c,nx.msg);
+}
+function onNext(){
+  clearTimeout(autoTimer);
+  if(selMode.value==="hand" && hand && cur && cur.next && cur.next.id) continueHand();
+  else deal();
+}
+
+function deal(){
+  clearTimeout(autoTimer);
+  if(selMode.value==="hand"){ startHand(); return; }
+  hand=null;
+  const sc=pickScenario();
+  present(sc.kind==="post"? buildPost(sc) : buildPre(sc), "");
+}
+function present(c,prefix){
+  const sc=c.sc;
+  c.rng=Math.floor(Math.random()*100); c.answered=false; cur=c;
+  c.pot=c.potBase||0; ORDER.forEach(p=>c.pot+=c.seats[p].bet);
+  renderTable({hero:sc.hero,seats:c.seats,potBase:c.potBase,board:c.board,hole:c.hole});
+  $("situ").innerHTML=(prefix?`<span class="prefix">${prefix}</span><br>`:"")+c.situ;
+  $("rngBox").hidden=!chkRng.checked; $("rngVal").textContent=c.rng;
+  const acts=$("actions"); acts.innerHTML="";
+  c.keys.forEach((k,i)=>{
+    const b=document.createElement("button"); b.className="act"; b.style.background=ACT[k].color;
+    b.innerHTML=`${actLabel(c,k)}<small>${i+1} ・ ${c.sub[k]||k.toUpperCase()}</small>`; b.onclick=()=>answer(k); acts.appendChild(b);
+  });
+  $("fb").hidden=true;
+}
+function pct(x){return Math.round(x*100)+"%";}
+function freqText(c,f){return c.keys.filter(k=>f[k]>=0.005).map(k=>`${actLabel(c,k)} ${pct(f[k])}`).join("／");}
+// ---- 効果音（Web Audioでその場で合成）とスマホ版の振動 ----
+let actx=null;
+function tone(f0,f1,t0,dur,type,vol){
+  const o=actx.createOscillator(), g=actx.createGain(), t=actx.currentTime+t0;
+  o.type=type; o.frequency.setValueAtTime(f0,t); if(f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t+dur+0.02);
+}
+function buzz(ms){try{ if(window.Android&&Android.vibrate) Android.vibrate(ms); else if(navigator.vibrate) navigator.vibrate(ms);}catch(e){}}
+function sfx(grade,milestone){
+  if(!chkSnd.checked) return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==="suspended") actx.resume();
+    if(grade==="ok"){ tone(880,880,0,0.09,"sine",0.22); tone(1320,1320,0.08,0.16,"sine",0.2); }
+    else if(grade==="mix"){ tone(660,660,0,0.08,"sine",0.18); tone(880,880,0.07,0.14,"sine",0.16); }
+    else { tone(180,120,0,0.28,"square",0.08); buzz(120); }
+    if(milestone){ [1047,1319,1568,2093].forEach((f,i)=>tone(f,f,0.25+i*0.08,0.18,"triangle",0.16)); }
+  }catch(e){}
+}
+function answer(k){
+  if(!cur||cur.answered||!cur.keys.includes(k)) return;
+  const c=cur, f=c.freq, sc=c.sc;
+  c.answered=true;
+  let grade, target=null;
+  if(chkRng.checked){
+    let acc=0; for(const kk of c.keys){ acc+=f[kk]*100; if(c.rng<acc-1e-9){target=kk;break;} }
+    if(!target) target=c.keys[c.keys.length-1];
+    grade= k===target?"ok":"ng";
+  }else{
+    const mx=Math.max(...c.keys.map(kk=>f[kk]));
+    grade= f[k]>=mx-1e-9 ? "ok" : (f[k]>=0.15?"mix":"ng");
+  }
+  const correct= grade!=="ng";
+  sfx(grade, correct && (S.streak+1)%10===0);
+  const loss=estLoss(c,k);
+  S.loss=(S.loss||0)+loss;
+  S.n++; if(correct){S.ok++;S.streak++;S.best=Math.max(S.best,S.streak);} else S.streak=0;
+  const p=S.per[sc.id]||(S.per[sc.id]={n:0,ok:0}); p.n++; if(correct) p.ok++; p.loss=(p.loss||0)+loss;
+  if(!correct){
+    S.miss.unshift({txt:c.board?`${c.handName} ／ ボード ${c.board.map(x=>x.r+x.sym).join("")}`:c.handName, sc:sc.id, ch:actLabel(c,k), ans:freqText(c,f).replace(/／/g,"・"), loss});
+    S.miss=S.miss.slice(0,8);
+  }
+  save();
+  [...$("actions").children].forEach(b=>b.disabled=true);
+  const v=$("verdict");
+  if(grade==="ok"){v.className="verdict ok"; v.textContent="正解";}
+  else if(grade==="mix"){v.className="verdict mix"; v.textContent="混合戦略の範囲内";}
+  else {v.className="verdict ng"; v.textContent="ちがいます";}
+  let txt=`${c.detail} GTOの頻度：${freqText(c,f)}。あなたは「${actLabel(c,k)}」。`;
+  if(chkRng.checked) txt+=` 乱数${c.rng}なら「${actLabel(c,target)}」。`;
+  else if(grade==="mix") txt+=" 主な行動ではないが、ソルバーも一部の頻度でこれを選ぶ。";
+  if(c.tip) txt+=`<br>${c.tip}`;
+  $("fbtext").innerHTML=txt;
+  const bar=$("fbar"); bar.innerHTML="";
+  c.keys.forEach(kk=>{ if(f[kk]<0.005) return; const d=document.createElement("div"); d.style.flex=String(f[kk]); d.style.background=ACT[kk].color; d.textContent=f[kk]>=0.12?pct(f[kk]):""; bar.appendChild(d); });
+  $("fbLegend").innerHTML=c.keys.map(kk=>`<span><i style="background:${ACT[kk].color}"></i>${actLabel(c,kk)}</span>`).join("");
+  c.right($("fbRight"));
+  const ll=$("lossLine");
+  ll.className="loss"+(loss>=0.05?" bad":"");
+  ll.textContent= loss>=0.005 ? `推定損失 −${loss.toFixed(2)}bb（ポット${+c.pot.toFixed(1)}bbに対して）` : "推定損失 0bb（GTOが使う行動）";
+
+  // 1ハンド通しモード
+  const rc=$("recap");
+  if(selMode.value==="hand" && hand){
+    hand.steps.push({label:sc.label, ch:actLabel(c,k), grade, loss});
+    c.next=flowNext(sc.id,k);
+    if(c.next.end){
+      const tot=hand.steps.reduce((a,s)=>a+s.loss,0);
+      rc.innerHTML=`<h3>ハンド終了：${c.next.end}</h3><ol>`+hand.steps.map(s=>`<li>${s.label}：${s.ch} <span class="g-${s.grade}">${s.grade==="ok"?"○":s.grade==="mix"?"△":"×"}</span>${s.loss>=0.005?` <span class="g-ng">−${s.loss.toFixed(2)}bb</span>`:""}</li>`).join("")+`</ol>`+
+        `<div class="tot">このハンドの推定損失：${tot>=0.005?"−"+tot.toFixed(2):"0"}bb</div>`;
+      rc.hidden=false; $("nextLbl").textContent="次のハンドへ";
+    }else{
+      rc.innerHTML=`<h3>相手の行動：${c.next.msg}</h3>`; rc.hidden=false; $("nextLbl").textContent="次の判断へ";
+    }
+  }else{ rc.hidden=true; $("nextLbl").textContent="次の手へ"; }
+
+  $("fb").hidden=false;
+  renderStats();
+  if(chkAuto.checked && correct) autoTimer=setTimeout(onNext, (c.next&&c.next.end)? 2600 : 1200); // 混合戦略の範囲内も正答扱い。ハンド終了時は振り返りを読めるよう少し長く
+}
+// 推定損失：GTOがほぼ使わない行動ほど、ポットに比例して損をするとみなした目安
+function estLoss(c,k){
+  const f=c.freq, mx=Math.max(...c.keys.map(kk=>f[kk]));
+  if(f[k]>=0.15 || f[k]>=mx-1e-9) return 0;
+  const base= c.sc.kind==="post"? 0.25 : 0.15;
+  const foldStrong= k==="f" && (f.r||0)>=0.8 ? 2 : 1; // 強い手を降りるのは特に大きな損
+  return c.pot*base*foldStrong*(mx-f[k]);
+}
+
+/* ---------- レンジ表・戦略表の描画 ---------- */
+function cellBg(f){
+  const r=f.r*100, c=(f.r+f.c)*100;
+  if(r>=99.5) return "var(--raise)";
+  if(f.c>=0.995) return "var(--call)";
+  if(f.f>=0.995) return "var(--fold-cell)";
+  return `linear-gradient(90deg,var(--raise) 0 ${r}%,var(--call) ${r}% ${c}%,var(--fold-cell) ${c}% 100%)`;
+}
+function renderGrid(el, sc, hl, onPick){
+  el.innerHTML="";
+  HANDS.forEach(h=>{
+    const f=sc.freq[h.name]; const d=document.createElement("div");
+    d.className="cell"+((f.r+f.c)>0.5?" lt":"")+(sc.dom[h.name]>0?"":" na")+(h.name===hl?" hl":"");
+    d.textContent=h.name; d.style.background=cellBg(f);
+    if(onPick){d.tabIndex=0; d.setAttribute("role","button"); d.onclick=()=>onPick(h.name); d.onkeydown=e=>{if(e.key==="Enter")onPick(h.name);};}
+    el.appendChild(d);
+  });
+}
+function renderStrat(el, sc, tex, hl, compact){
+  const tbl=sc.table(tex);
+  let html=`<div class="strat">`;
+  if(compact) html+=`<div style="font-size:12px;color:var(--muted);margin-bottom:2px">${sc.street==="river"?"リバー":sc.street==="turn"?"ターン":"この形のフロップ"}での手の強さ別の頻度</div>`;
+  sc.classes.forEach(cl=>{
+    const a=tbl[cl];
+    html+=`<div class="row${cl===hl?" hl":""}"><span class="nm" title="${CLSNAME[cl]}">${CLSNAME[cl]}</span><div class="bar">`+
+      sc.keys.map((k,i)=>a[i]>0?`<div style="flex:${a[i]};background:${ACT[k].color}">${a[i]>=0.2?pct(a[i]):""}</div>`:"").join("")+`</div></div>`;
+  });
+  el.innerHTML=html+"</div>";
+}
+
+/* ---------- 成績 ---------- */
+function renderStats(){
+  $("kAcc").textContent= S.n? Math.round(S.ok/S.n*100)+"%" : "–";
+  $("kStreak").textContent=S.streak; $("kN").textContent=S.n; $("kBest").textContent=S.best;
+  $("kLoss").textContent= S.n? (S.loss/S.n).toFixed(2)+"bb" : "–";
+  $("kLossT").textContent= (S.loss||0).toFixed(1)+"bb";
+  const L=$("scList"); L.innerHTML="";
+  const done=ALL.filter(s=>S.per[s.id]&&S.per[s.id].n);
+  if(!done.length){L.innerHTML='<p class="empty">答えると場面ごとの正答率がここに並びます。</p>';}
+  done.forEach(s=>{const p=S.per[s.id]; const a=p.ok/p.n;
+    const r=document.createElement("div"); r.className="scrow";
+    r.innerHTML=`<span>${s.label}</span><span class="n">${p.n}問</span><span class="p" style="color:${a>=0.8?"var(--good)":a>=0.6?"var(--warn)":"var(--bad)"}">${Math.round(a*100)}%</span><div class="bar"><div style="width:${a*100}%"></div></div>`;
+    L.appendChild(r);});
+  const M=$("missList"); M.innerHTML="";
+  const ms=S.miss.filter(m=>m.txt&&SCBY[m.sc]);
+  if(!ms.length){M.innerHTML='<li class="empty" style="background:none;padding:0">まだありません。</li>';}
+  ms.forEach(m=>{const li=document.createElement("li"); li.innerHTML=`<span class="hn">${m.txt}</span><br>${SCBY[m.sc].label}<br>選んだ：${m.ch} ／ 正解：${m.ans}${m.loss?` ／ <b style="color:var(--bad)">−${m.loss.toFixed(2)}bb</b>`:""}`; M.appendChild(li);});
+}
+let armT=null;
+$("btnReset").onclick=function(){
+  if(!this.classList.contains("arm")){this.classList.add("arm"); this.textContent="もう一度押すとリセット"; clearTimeout(armT); armT=setTimeout(()=>{this.classList.remove("arm"); this.textContent="成績をリセット";},3000); return;}
+  S.n=0;S.ok=0;S.streak=0;S.best=0;S.loss=0;S.per={};S.miss=[]; save(); renderStats();
+  this.classList.remove("arm"); this.textContent="リセットしました"; setTimeout(()=>this.textContent="成績をリセット",1500);
+};
+
+/* ---------- 戦略表ビュー ---------- */
+function renderChart(){
+  const sc=SCBY[$("selChart").value]||SC[0];
+  $("chTitle").textContent=sc.label; $("chDesc").textContent=sc.desc;
+  const post=sc.kind==="post";
+  const solved=post&&SOL[sc.id];
+  $("bdWrap").hidden=!solved;
+  if(solved){ renderSolvedChart(sc); return; }
+  $("bigGrid").hidden=post; $("bigStrat").hidden=!post; $("texWrap").hidden=!post||!sc.texDep;
+  if(post){
+    const tex=$("selTex").value;
+    renderStrat($("bigStrat"),sc,tex,null,false);
+    $("chTotals").innerHTML= !sc.texDep? "" : `<dt>ボード</dt><dd style="font-family:var(--f-body);font-weight:500">${TEXNAME[tex]}</dd>`;
+    $("chLegend").innerHTML=sc.keys.map(k=>`<span><i style="background:${ACT[k].color}"></i>${(sc.lbl&&sc.lbl[k])||ACT[k].label}</span>`).join("");
+    $("chCell").innerHTML= sc.id==="post-cbet"? `<p class="fbtext">${TEXTIP[tex]}</p>` : "";
+    $("chNote").textContent="行は手の強さ。上ほど強い役、下はドローや役なし。バーの中で色が分かれている手は、複数の行動を混ぜる手です。";
+    return;
+  }
+  let tot=0,r=0,c=0;
+  HANDS.forEach(h=>{const w=h.combos*sc.dom[h.name]; tot+=w; r+=w*sc.freq[h.name].r; c+=w*sc.freq[h.name].c;});
+  $("chTotals").innerHTML=`<dt>${sc.raiseLbl}（${sc.raiseAmt}）</dt><dd>${(r/tot*100).toFixed(1)}%</dd>`+(sc.kind!=="rfi"?`<dt>コール</dt><dd>${(c/tot*100).toFixed(1)}%</dd>`:"")+`<dt>フォールド</dt><dd>${((tot-r-c)/tot*100).toFixed(1)}%</dd>`+(sc.pre?`<dt>対象</dt><dd style="font-family:var(--f-body);font-weight:500">${sc.hero}でオープンした手のみ（薄いマスは対象外）</dd>`:"");
+  $("chLegend").innerHTML=`<span><i style="background:var(--raise)"></i>${sc.raiseLbl}</span>`+(sc.kind!=="rfi"?`<span><i style="background:var(--call)"></i>コール</span>`:"")+`<span><i style="background:var(--fold-cell);border:1px solid var(--line)"></i>フォールド</span>`;
+  $("chCell").innerHTML='<p class="empty">マスを押すと、その手の頻度が出ます。</p>';
+  $("chNote").textContent="マスの見方：右上が同じマーク（s＝スーテッド）、左下が違うマーク（o＝オフスート）、斜めがポケットペア。1つのマスの中で色が分かれている手は、ソルバーが複数の行動を混ぜる手です。";
+  renderGrid($("bigGrid"),sc,null,function onPick(name){
+    const f=sc.freq[name];
+    renderGrid($("bigGrid"),sc,name,onPick);
+    $("chCell").innerHTML=`<div style="font-family:var(--f-mono);font-weight:700;font-size:22px">${name}</div>`+
+      `<div class="fbar" style="margin-top:6px">${[["r","var(--raise)"],["c","var(--call)"],["f","var(--fold)"]].filter(([k])=>f[k]>0).map(([k,col])=>`<div style="flex:${f[k]};background:${col}">${f[k]>=0.12?pct(f[k]):""}</div>`).join("")}</div>`+
+      `<p class="fbtext">${[f.r>0?`${sc.raiseLbl} ${pct(f.r)}`:"",f.c>0?`コール ${pct(f.c)}`:"",f.f>0?`フォールド ${pct(f.f)}`:""].filter(Boolean).join("／")}${sc.dom[name]>0?"":"（この場面では配られない手）"}</p>`;
+  });
+}
+let bdFor=null;
+function renderSolvedChart(sc){
+  const list=SOL[sc.id], sel=$("selBd");
+  if(bdFor!==sc.id){ sel.innerHTML=""; list.forEach((e,i)=>sel.appendChild(new Option(boardText(e)+"（"+TEXNAME[texture(parseBoard(e.b).slice(0,3))].split("（")[0]+"）",i))); bdFor=sc.id;
+    if(cur&&cur.entry&&cur.sc.id===sc.id) sel.value=list.indexOf(cur.entry); }
+  const e=decodeEntry(list[+sel.value||0]);
+  $("texWrap").hidden=true; $("bigGrid").hidden=false; $("bigStrat").hidden=false;
+  const ag=handAgg(e); let tot=0; const sum=[0,0,0];
+  for(const n in ag){ tot+=ag[n].w; ag[n].f.forEach((v,i)=>sum[i]+=v*ag[n].w); }
+  $("chTotals").innerHTML=sc.keys.map((k,i)=>`<dt>${actLabel({lbl:sc.lbl},k)}${i&&e.a[i]?`（${+(e.a[i]/10).toFixed(1)}bb）`:""}</dt><dd>${(sum[i]/tot*100).toFixed(1)}%</dd>`).join("")+`<dt>ボード</dt><dd style="font-family:var(--f-mono)">${boardText(e)}</dd>`;
+  $("chLegend").innerHTML=sc.keys.map(k=>`<span><i style="background:${ACT[k].color}"></i>${actLabel({lbl:sc.lbl},k)}</span>`).join("");
+  $("chNote").textContent="上の表は手の種類（13×13）ごと、下のバーは手の強さごとに、ソルバーの頻度をこの場面に来る確率で平均したものです。薄いマスはこの場面に来ない手。マスを押すと、マーク別の手札ごとの頻度が出ます。";
+  renderSolvedStrat($("bigStrat"),sc,e,null,false);
+  $("chCell").innerHTML='<p class="empty">マスを押すと、手札ごとの頻度が出ます。</p>';
+  renderPostGrid($("bigGrid"),sc,e,null,function onPick(name){
+    renderPostGrid($("bigGrid"),sc,e,name,onPick);
+    const a=ag[name];
+    $("chCell").innerHTML=`<div style="font-family:var(--f-mono);font-weight:700;font-size:22px">${name}</div>`+
+      a.list.map(x=>`<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="hn" style="min-width:52px">${cardsText(x.hole)}</span><div class="fbar" style="flex:1;margin:0">${sc.keys.map((k,i)=>x.f[i]>0.005?`<div style="flex:${x.f[i]};background:${ACT[k].color}">${x.f[i]>=0.2?pct(x.f[i]):""}</div>`:"").join("")}</div></div>`).join("");
+  });
+}
+$("selChart").onchange=renderChart; $("selTex").onchange=renderChart; $("selBd").onchange=renderChart;
+
+/* ---------- タブ・設定・キー ---------- */
+function showTab(t){
+  $("tabTrain").setAttribute("aria-pressed",t==="train"); $("tabChart").setAttribute("aria-pressed",t==="chart");
+  $("viewTrain").hidden=t!=="train"; $("viewChart").hidden=t!=="chart";
+  if(t==="chart"){ if(cur){ $("selChart").value=cur.sc.id; if(cur.tex) $("selTex").value=cur.tex; bdFor=null; } renderChart(); }
+}
+$("tabTrain").onclick=()=>showTab("train"); $("tabChart").onclick=()=>showTab("chart");
+selSc.onchange=()=>{S.set.sc=selSc.value; save(); deal();};
+selDeal.onchange=()=>{S.set.deal=selDeal.value; save(); deal();};
+chkRng.onchange=()=>{S.set.rng=chkRng.checked; save(); $("rngBox").hidden=!chkRng.checked;};
+chkAuto.onchange=()=>{S.set.auto=chkAuto.checked; save();};
+chkSnd.onchange=()=>{S.set.snd=chkSnd.checked; save(); if(chkSnd.checked) sfx("ok");};
+$("btnNext").onclick=onNext;
+selMode.onchange=()=>{S.set.mode=selMode.value; save(); $("scWrap").hidden=selMode.value==="hand"; deal();};
+document.addEventListener("keydown",e=>{
+  if($("viewTrain").hidden||e.target.tagName==="SELECT"||e.ctrlKey||e.metaKey||e.altKey||!cur) return;
+  const k=e.key.toLowerCase();
+  if(!cur.answered){
+    if(/^[1-3]$/.test(k)&&cur.keys[+k-1]) answer(cur.keys[+k-1]);
+    else if(k==="b"&&!cur.keys.includes("b")&&cur.keys.includes("s")) answer("s");
+    else if(cur.keys.includes(k)) answer(k);
+  } else if(k===" "||k==="enter"||k==="n"){e.preventDefault(); onNext();}
+});
+
+renderStats(); deal();
+})();
+</script>
+
+</html>
