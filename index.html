@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{color-scheme:light}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>GTOプリフロップ道場</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -256,9 +256,21 @@ input[type=checkbox]{accent-color:var(--felt);width:16px;height:16px}
     </div>
   </section>
 
-  <p class="note">フロップ以降は、オープンソースのソルバー TexasSolver で計算した結果です（6人卓・有効スタック100bb・レーキなし。BTNオープン→BBコールの5.5bbポット、BB 3ベット→BTNコールの22.5bbポット、SBオープン→BBコールの6bbポット）。代表的なフロップと、その先のターン・リバーを決めて事前に計算しており、出題はその中から選びます。フロップ・ターンは誤差0.25%（ポット比）まで計算しています。頻度は手札1組（マークまで区別）ごとの値です。リバーの場面は、ターンまでの頻度を手の種類（AKsなど）ごとに平均したレンジで計算し直したもので、少しだけ近似が入ります。プリフロップのレンジは、公開されているソルバー解を参考にまとめた近似値です。「推定損失」は、GTOがほとんど使わない行動ほどポットに比例して損をするとみなした目安で、EVの差そのものではありません。「1ハンドを通しで」の相手の行動は、おおよその確率で決めています。</p>
+  <p class="note"><b>お試し版です。</b>回答は10問までです。フロップ以降は、「フロップ Cベット（BTN）」と「フロップ Cベットを受ける（BB）」の一部の盤面だけがソルバーの計算値で、ほかの場面は簡易な表（近似）で出題します。以下は、完全版の説明です。<br><br>フロップ以降は、オープンソースのソルバー TexasSolver で計算した結果です（6人卓・有効スタック100bb・レーキなし。BTNオープン→BBコールの5.5bbポット、BB 3ベット→BTNコールの22.5bbポット、SBオープン→BBコールの6bbポット）。代表的なフロップと、その先のターン・リバーを決めて事前に計算しており、出題はその中から選びます。フロップ・ターンは誤差0.25%（ポット比）まで計算しています。頻度は手札1組（マークまで区別）ごとの値です。リバーの場面は、ターンまでの頻度を手の種類（AKsなど）ごとに平均したレンジで計算し直したもので、少しだけ近似が入ります。プリフロップのレンジは、AIが一般に知られているレンジの考え方をもとに作った近似値で、特定の資料やソルバーの計算結果を写したものではありません。「推定損失」は、GTOがほとんど使わない行動ほどポットに比例して損をするとみなした目安で、EVの差そのものではありません。「1ハンドを通しで」の相手の行動は、おおよその確率で決めています。</p>
 </div>
 
+<style>
+#trialPill{position:fixed;left:10px;bottom:10px;z-index:60;background:#16201b;color:#fff;font:600 13px/1.3 "Zen Kaku Gothic New",system-ui,sans-serif;padding:7px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#trialPill b{color:#e8c35a;font-size:15px}
+#trialEnd{position:fixed;left:0;right:0;bottom:0;z-index:70;background:#fff;border-top:3px solid #c8463d;box-shadow:0 -4px 16px rgba(0,0,0,.2);padding:16px 18px 20px;font:500 14px/1.7 "Zen Kaku Gothic New",system-ui,sans-serif;color:#16201b}
+#trialEnd h3{margin:0 0 6px;font-size:17px}
+#trialEnd[hidden]{display:none}
+</style>
+<div id="trialPill">お試し版 ・ 残り <b id="trialLeft">10</b> 問</div>
+<div id="trialEnd" hidden>
+  <h3>お試し版は、ここまでです(10問)</h3>
+  <div>完全版には、プリフロップ16場面と、フロップ以降12場面の全データが入っています。完全版は、作者のnote(sabosabo6)でご案内します。この回数は、お使いのブラウザに記録していて、成績のリセットでは戻りません。</div>
+</div>
 <script src="solved.js"></script>
 <script>
 (function(){
@@ -859,12 +871,20 @@ function continueHand(){
 }
 function onNext(){
   clearTimeout(autoTimer);
+  if(trialLocked()){ trialShow(); return; }
   if(selMode.value==="hand" && hand && cur && cur.next && cur.next.id) continueHand();
   else deal();
 }
 
+/* ---- お試し版：回答は通算LIMIT回まで ---- */
+const TRIAL_MAX=10, TRIAL_KEY="gto_trial_used_v1";
+function trialUsed(){ try{ return parseInt(localStorage.getItem(TRIAL_KEY)||"0",10)||0; }catch(e){ return window.__tu||0; } }
+function trialLocked(){ return trialUsed()>=TRIAL_MAX; }
+function trialShow(){ $("trialLeft").textContent=Math.max(0,TRIAL_MAX-trialUsed()); $("trialEnd").hidden=!trialLocked(); }
+function trialCount(){ const n=trialUsed()+1; try{ localStorage.setItem(TRIAL_KEY,String(n)); }catch(e){ window.__tu=n; } trialShow(); }
 function deal(){
   clearTimeout(autoTimer);
+  if(trialLocked()){ trialShow(); return; }
   if(selMode.value==="hand"){ startHand(); return; }
   hand=null;
   const sc=pickScenario();
@@ -907,6 +927,7 @@ function sfx(grade,milestone){
   }catch(e){}
 }
 function answer(k){
+  if(trialLocked()) return;
   if(!cur||cur.answered||!cur.keys.includes(k)) return;
   const c=cur, f=c.freq, sc=c.sc;
   c.answered=true;
@@ -964,6 +985,7 @@ function answer(k){
   }else{ rc.hidden=true; $("nextLbl").textContent="次の手へ"; }
 
   $("fb").hidden=false;
+  trialCount();
   renderStats();
   if(chkAuto.checked && correct) autoTimer=setTimeout(onNext, (c.next&&c.next.end)? 2600 : 1200); // 混合戦略の範囲内も正答扱い。ハンド終了時は振り返りを読めるよう少し長く
 }
@@ -1110,7 +1132,7 @@ document.addEventListener("keydown",e=>{
   } else if(k===" "||k==="enter"||k==="n"){e.preventDefault(); onNext();}
 });
 
-renderStats(); deal();
+renderStats(); trialShow(); deal();
 })();
 </script>
 
