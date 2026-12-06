@@ -413,7 +413,7 @@ const CLS=["strong","overpair","tpgk","tpwk","mid","weak","combo","fd","oesd","g
 const CLSNAME={strong:"強い役（セット・2ペア以上・完成）",overpair:"オーバーペア",tpgk:"トップペア・強いキッカー",tpwk:"トップペア・弱いキッカー",mid:"2番目のペア／中くらいのペア",weak:"弱いペア",combo:"コンボドロー（ペア＋ドロー等）",fd:"フラッシュドロー",oesd:"両面ストレートドロー",gut:"ガットショット",ahigh:"A・Kハイ（役なし）",air:"役もドローもなし"};
 const CLSTIP={strong:"相手から払ってもらう手。大きく打つ・レイズする頻度が高い。",overpair:"多くの手に勝っている。価値のためにベット・コール。",tpgk:"価値のためのベットが基本。つながったボードでは守りのチェックも混ぜる。",tpwk:"勝っていることは多いが大きなポットは避けたい。小さく打つかチェック。",mid:"ショーダウンで勝てることがある。チェックやコールで相手のブラフを受ける。",weak:"勝っていることは少ない。安く見るか降りる。",combo:"当たれば強く、今の勝率も高い。大きく打つ・レイズで攻める候補。",fd:"9アウツ。セミブラフとしてベット・レイズも混ぜる。",oesd:"8アウツ。セミブラフの候補。",gut:"4アウツ。小さく打つか、あきらめるか。",ahigh:"役なしでもショーダウンで勝つことがある。無理に打たない。",air:"ショーダウンで勝てない。ブラフに回すか、あきらめる。"};
 const TEX=["dry","paired","low","wet","mono"];
-const TEXNAME={dry:"高いカードの乾いたボード（例 K72・A84）",paired:"ペアボード（例 773・QQ5）",low:"低いボード（例 942・862）",wet:"つながったボード（例 T98・J97）",mono:"同じマーク3枚（モノトーン）"};
+const TEXNAME={dry:"Q以上が入った乾いたボード（例 K72・A84）",paired:"ペアボード（例 773・QQ5）",low:"最高札がJ以下のボード（例 J92・862）",wet:"つながったボード（例 T98・J97）",mono:"同じマーク3枚（モノトーン）"};
 const TEXTIP={dry:"BTNが強い手を多く持つボード。ほぼ全部の手で小さく（33%）打つ。",paired:"BBにはほとんど当たらない。小さく高い頻度で打つ。",low:"BBのレンジにも当たる。大きめのベットとチェックを使い分ける。",wet:"BBに強い手やドローが多い。打つ手を絞り、打つなら大きく。",mono:"フラッシュの有無で手の価値が大きく変わる。小さく打つかチェック。"};
 // [チェック, 33%, 75%]
 const CBET={
@@ -698,7 +698,7 @@ function buildSolved(sc, hd){
   ORDER.forEach(p=>{ seats[p].bet=sc.bets[p]||0; if(p!==sc.hero&&p!==sc.villain){seats[p].folded=true; seats[p].st="フォールド";} });
   if(sc.keys[0]==="f") seats[sc.villain].bet=e.a[1]/10;
   seats[sc.villain].st=sc.st[sc.villain]||""; seats[sc.hero].st="あなた";
-  const hs=`<span class="hn">${cardsText(hole)}</span>`, bs=`<span class="hn">${cardsText(board)}</span>`;
+  const hs=`<span class="hn">${cardsText(hole)}</span>`, bs=`<span class="hn">${cardsText(sc.street==="flop"?board:board.slice(-1))}</span>`;
   const tip=(sc.street==="river"&&RIVERTIP[cls]) || CLSTIP[cls];
   return {
     sc, keys:sc.keys, freq, hole, board, seats, potBase:sc.pot, tex, cls, entry:e, solved:true,
@@ -864,7 +864,7 @@ function buildPre(sc, fixedHole){
   const nm=`<span class="hn">${h.name}</span>`;
   return {
     sc, keys, freq:f, hole:fixedHole||makeCards(h), seats, handName:h.name,
-    lbl:{r:sc.raiseLbl}, sub:{f:"F",c:"C ・ "+sc.open+"bb",r:"R ・ "+sc.raiseAmt},
+    lbl:{r:sc.raiseLbl}, sub:{f:"F",c:"C ・ "+(+(sc.open-(sc.kind==="vs3"?sc.heroBet:(sc.hero==="SB"?0.5:sc.hero==="BB"?1:0))).toFixed(1))+"bb",r:"R ・ "+sc.raiseAmt},
     situ: sc.kind==="rfi" ? (sc.hero==="UTG" ? `あなたは<b>UTG</b>。あなたが最初に行動。手札 ${nm} をどうする？` : `あなたは<b>${sc.hero}</b>。前の人は全員フォールド。手札 ${nm} をどうする？`)
         : sc.kind==="vs3" ? `<b>${sc.hero}</b>で${sc.heroBet}bbにオープン → <b>${sc.villain}</b>が${sc.open}bbに3ベット。手札 ${nm} をどうする？`
         : `<b>${sc.villain}</b>が${sc.open}bbにオープン。あなたは<b>${sc.hero}</b>。手札 ${nm} をどうする？`,
@@ -903,7 +903,7 @@ function buildPost(sc, fixed){
   ORDER.forEach(p=>{ seats[p].bet=sc.bets[p]||0; if(p!==sc.hero&&p!==sc.villain){seats[p].folded=true; seats[p].st="フォールド";} });
   seats[sc.villain].st=sc.st[sc.villain]||"";
   seats[sc.hero].st="あなた";
-  const hs=`<span class="hn">${cardsText(hole)}</span>`, bs=`<span class="hn">${cardsText(board)}</span>`;
+  const hs=`<span class="hn">${cardsText(hole)}</span>`, bs=`<span class="hn">${cardsText(sc.street==="flop"?board:board.slice(-1))}</span>`;
   const sub={f:"F",x:"X"}; sc.keys.forEach(k=>{ if(sc.sub[k]) sub[k]=k.toUpperCase()+" ・ "+sc.sub[k]; });
   const tip= (sc.street==="river"&&RIVERTIP[cls]) || CLSTIP[cls];
   return {
@@ -928,9 +928,9 @@ const FLOW={
  "rfi-sb":{r:()=>pickR([[.35,{end:"BBがフォールド。ブラインドを獲得。"}],[.15,{id:"sb-3b",msg:"BBが10bbに3ベットしてきた。"}],[.5,{id:"post-sbcb",msg:"BBがコール。フロップへ。"}]])},
  "bb-sb":{c:()=>pickR([[.55,{id:"post-bbvsb",msg:"コール。フロップでSBがベットしてきた。"}],[.45,{id:"post-bbstab",msg:"コール。フロップでSBはチェック。"}]])},
  "post-cbet":{s:()=>pickR([[.35,{end:"BBがフォールド。ポットを獲得。"}],[.5,{id:"post-turn",msg:"BBがコール。ターンへ。"}],[.15,{id:"post-xr",msg:"BBが6.4bbにチェックレイズしてきた。"}]]),
-              b:()=>pickR([[.5,{end:"BBがフォールド。ポットを獲得。"}],[.5,{id:"post-turn",msg:"BBがコール。ターンへ。"}]])},
+              b:()=>pickR([[.5,{end:"BBがフォールド。ポットを獲得。"}],[.5,{end:"BBがコール。大きいベットの後のターンはまだ用意していないので、ハンド終了。"}]])},
  "post-turn":{b:()=>pickR([[.45,{end:"BBがフォールド。ポットを獲得。"}],[.55,{id:"post-river",msg:"BBがコール。リバーへ。"}]]),
-              o:()=>pickR([[.55,{end:"BBがフォールド。ポットを獲得。"}],[.45,{id:"post-river",msg:"BBがコール。リバーへ。"}]])},
+              o:()=>pickR([[.55,{end:"BBがフォールド。ポットを獲得。"}],[.45,{end:"BBがコール。大きいベットの後のリバーはまだ用意していないので、ハンド終了。"}]])},
  "post-def":{c:()=>pickR([[.55,{id:"post-turndef",msg:"コール。ターンでBTNがまたベットしてきた。"}],[.45,{end:"コール。ターンはBTNがチェック。"+NOSPOT}]])},
  "post-turndef":{c:()=>pickR([[.45,{id:"post-riverdef",msg:"コール。リバーでBTNがベットしてきた。"}],[.55,{end:"コール。リバーは両者チェックでショーダウン。"}]])},
  "post-river":{x:()=>({end:"チェックしてショーダウン。"}),b:()=>({end:"ベットしてハンド終了（相手の反応は省略）。"}),o:()=>({end:"ベットしてハンド終了（相手の反応は省略）。"})},
@@ -993,7 +993,7 @@ function present(c,prefix){
   $("fb").hidden=true;
 }
 function pct(x){return Math.round(x*100)+"%";}
-function freqText(c,f){return c.keys.filter(k=>f[k]>=0.005).map(k=>`${actLabel(c,k)} ${pct(f[k])}`).join("／");}
+function freqText(c,f){return c.keys.filter(k=>f[k]>=0.005).map(k=>`${actLabel(c,k)}＝${pct(f[k])}`).join("／");}
 // ---- 効果音（Web Audioでその場で合成）とスマホ版の振動 ----
 let actx=null;
 function tone(f0,f1,t0,dur,type,vol){
@@ -1046,7 +1046,7 @@ function answer(k){
   else {v.className="verdict ng"; v.textContent="ちがいます";}
   let txt=`${c.detail} GTOの頻度：${freqText(c,f)}。あなたは「${actLabel(c,k)}」。`;
   if(chkRng.checked) txt+=` 乱数${c.rng}なら「${actLabel(c,target)}」。`;
-  else if(grade==="mix") txt+=" 主な行動ではないが、ソルバーも一部の頻度でこれを選ぶ。";
+  else if(grade==="mix") txt+=" 主な行動ではないが、正解の表でも一部の頻度でこれを選ぶ。";
   if(c.tip) txt+=`<br>${c.tip}`;
   $("fbtext").innerHTML=txt;
   const bar=$("fbar"); bar.innerHTML="";
@@ -1164,7 +1164,7 @@ function renderChart(){
   $("chTotals").innerHTML=`<dt>${sc.raiseLbl}（${sc.raiseAmt}）</dt><dd>${(r/tot*100).toFixed(1)}%</dd>`+(sc.kind!=="rfi"?`<dt>コール</dt><dd>${(c/tot*100).toFixed(1)}%</dd>`:"")+`<dt>フォールド</dt><dd>${((tot-r-c)/tot*100).toFixed(1)}%</dd>`+(sc.pre?`<dt>対象</dt><dd style="font-family:var(--f-body);font-weight:500">${sc.hero}でオープンした手のみ（薄いマスは対象外）</dd>`:"");
   $("chLegend").innerHTML=`<span><i style="background:var(--raise)"></i>${sc.raiseLbl}</span>`+(sc.kind!=="rfi"?`<span><i style="background:var(--call)"></i>コール</span>`:"")+`<span><i style="background:var(--fold-cell);border:1px solid var(--line)"></i>フォールド</span>`;
   $("chCell").innerHTML='<p class="empty">マスを押すと、その手の頻度が出ます。</p>';
-  $("chNote").textContent="マスの見方：右上が同じマーク（s＝スーテッド）、左下が違うマーク（o＝オフスート）、斜めがポケットペア。1つのマスの中で色が分かれている手は、ソルバーが複数の行動を混ぜる手です。";
+  $("chNote").textContent="マスの見方：右上が同じマーク（s＝スーテッド）、左下が違うマーク（o＝オフスート）、斜めがポケットペア。1つのマスの中で色が分かれている手は、複数の行動を頻度で使い分ける手です（プリフロップの表はソルバーの計算値ではなく近似です）。";
   renderGrid($("bigGrid"),sc,null,function onPick(name){
     const f=sc.freq[name];
     renderGrid($("bigGrid"),sc,name,onPick);
