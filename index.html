@@ -88,9 +88,25 @@ input[type=checkbox]{accent-color:var(--felt);width:16px;height:16px}
 
 .situ{text-align:center;margin:6px 0 0;font-weight:500}
 .situ .hn{font-family:var(--f-mono);font-weight:700}
-.hist{margin:6px auto 0;max-width:560px;font-size:12.5px;line-height:1.55;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.045);text-align:left}
-.hist .hs{display:inline-block;min-width:5.2em;font-weight:700;opacity:.75}
-.hist .hc{font-family:var(--f-mono);font-weight:700}.hist small{opacity:.65}
+.hist{margin:8px auto 0;max-width:560px;font-size:13px;border-radius:10px;background:rgba(0,0,0,.04);text-align:left;overflow:hidden}
+.hrow{padding:6px 10px}
+.hrow+.hrow{border-top:1px solid rgba(0,0,0,.07)}
+.hl{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;line-height:1.3;margin-bottom:4px}
+.hl b{font-size:12px;opacity:.7}
+.hl .hc{font-family:var(--f-mono);font-weight:700;font-size:14px;letter-spacing:.5px}
+.hl small{font-size:11px;opacity:.6}
+.hchips{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.ar{opacity:.35;font-weight:700}
+.ac{display:inline-flex;align-items:baseline;gap:4px;padding:2px 8px;font-size:12.5px;border-radius:999px;white-space:nowrap;font-weight:600;background:rgba(0,0,0,.06)}
+.ac b{font-size:11px;opacity:.75}.ac i{font-style:normal;font-family:var(--f-mono);font-weight:700}
+.ac.ck{background:color-mix(in srgb,var(--check) 18%,transparent)}
+.ac.cl{background:color-mix(in srgb,var(--call) 20%,transparent)}
+.ac.bt{background:color-mix(in srgb,var(--bet-s) 24%,transparent)}
+.ac.rs{background:color-mix(in srgb,var(--raise) 22%,transparent)}
+.ac.me{box-shadow:inset 0 0 0 1.5px currentColor}
+.ac.you{background:transparent;border:1.5px dashed currentColor;padding:1px 7px;animation:yp 1.6s ease-in-out infinite}
+@keyframes yp{50%{opacity:.45}}@media(prefers-reduced-motion:reduce){.ac.you{animation:none}}
+.hf{font-size:11px;opacity:.55;margin-top:3px}
 .st-red{color:var(--s-heart)}.st-blue{color:var(--s-diamond)}.st-green{color:var(--s-club)}
 .rng{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:4px;font-size:13px;color:var(--muted)}
 .rng b{font-family:var(--f-mono);font-size:20px;color:var(--fg);min-width:2.2ch;text-align:center}
@@ -524,20 +540,39 @@ function preHist(sc){
   if(!out.length) out.push("あなたが最初に行動");
   return out.join(" → ");
 }
+function histChip(seg,hero){
+  const m=seg.match(/^(\S+) (.+)$/); if(!m) return "";
+  const pos=m[1], a=m[2], me=pos===hero;
+  let cls="ck", txt=a, n;
+  if(/フォールド/.test(a)) return "";
+  if(/チェック/.test(a)){cls="ck"; txt="チェック";}
+  else if(/コール/.test(a)){cls="cl"; txt="コール";}
+  else if(n=a.match(/([\d.]+)bbオープン/)){cls="bt"; txt="オープン <i>"+n[1]+"bb</i>";}
+  else if(n=a.match(/([\d.]+)bbに3ベット/)){cls="rs"; txt="3ベット <i>"+n[1]+"bb</i>";}
+  else if(n=a.match(/([\d.]+)bbにレイズ/)){cls="rs"; txt="レイズ <i>"+n[1]+"bb</i>";}
+  else if(n=a.match(/([\d.]+)bbベット/)){cls="bt"; txt="ベット <i>"+n[1]+"bb</i>";}
+  return `<span class="ac ${cls}${me?" me":""}"><b>${me?"あなた":pos}</b>${txt}</span>`;
+}
 function histHTML(c){
-  const sc=c.sc, mark=t=>t.replace(new RegExp("(^|→ |・)"+sc.hero+"(?= |・)","g"),"$1<b>あなた("+sc.hero+")</b>");
-  const rows=[];
-  if(sc.kind!=="post"){ rows.push(["プリフロップ","",mark(preHist(sc))]); }
-  else{
+  const sc=c.sc, rows=[];
+  const street=(name,cards,pot,text,last,first)=>{
+    const segs=text?text.split(" → "):[];
+    const folds=[]; segs.forEach(g=>{const m=g.match(/^(\S+) フォールド$/); if(m) folds.push(m[1]);});
+    let chips=segs.map(g=>histChip(g,sc.hero)).filter(Boolean);
+    if(last) chips.push(`<span class="ac you"><b>あなた</b>${first?"最初に行動":"の番"}</span>`);
+    const fl= folds.length? `<div class="hf">フォールド：${folds.join("・")}</div>` : "";
+    rows.push(`<div class="hrow"><div class="hl"><b>${name}</b>${cards?`<span class="hc">${cards}</span>`:""}${pot?`<small>ポット ${pot}bb</small>`:""}</div><div class="hr"><div class="hchips">${chips.join('<span class="ar">›</span>')}</div>${fl}</div></div>`);
+  };
+  if(sc.kind!=="post"){
+    const t=preHist(sc);
+    if(t==="あなたが最初に行動") street("プリフロップ","",1.5,"",true,true);
+    else street("プリフロップ","",null,t,true,false);
+  }else{
     const h=HIST[sc.id]||[], pots=POTS[sc.id]||[5.5,9.1,22.7], b=c.board||[];
     const nm=["プリフロップ","フロップ","ターン","リバー"], cs=[[],b.slice(0,3),b.slice(3,4),b.slice(4,5)];
-    h.forEach((t,i)=>{
-      const extra= i>0 ? ` <span class="hc">${cardsText(cs[i])}</span> <small>ポット${pots[i-1]}bb</small>` : "";
-      rows.push([nm[i],extra, i===h.length-1 && !t ? "<b>あなたから行動</b>" : mark(t)+(i===h.length-1?" → <b>あなた？</b>":"")]);
-    });
+    h.forEach((t,i)=>{ const last=i===h.length-1; street(nm[i], i?cardsText(cs[i]):"", i?pots[i-1]:null, t, last, last&&!t); });
   }
-  if(sc.kind!=="post") rows[0][2]= rows[0][2]==="あなたが最初に行動" ? "<b>あなたが最初に行動</b>（前に誰もいない）" : rows[0][2]+" → <b>あなた？</b>";
-  return rows.map(([a,x,t])=>`<div><span class="hs">${a}</span>${x}：${t}</div>`).join("");
+  return rows.join("");
 }
 const ALL=SC.concat(POST); const SCBY={}; ALL.forEach(s=>SCBY[s.id]=s);
 
