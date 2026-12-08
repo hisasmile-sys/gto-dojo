@@ -189,7 +189,7 @@ input[type=checkbox]{accent-color:var(--felt);width:16px;height:16px}
 
 <div class="wrap">
   <header>
-    <h1>GTOプリフロップ道場<small>6人卓・100bb・キャッシュ ／ プリフロップからリバーまで、配られた手の正しい行動を即答する</small></h1>
+    <h1>GTOプリフロップ道場<small id="hdSub">6人卓・100bb・キャッシュ ／ プリフロップからリバーまで、配られた手の正しい行動を即答する</small></h1>
     <div class="seg" role="group" aria-label="表示切替">
       <button id="tabTrain" aria-pressed="true">練習</button>
       <button id="tabChart" aria-pressed="false">戦略表</button>
@@ -204,6 +204,7 @@ input[type=checkbox]{accent-color:var(--felt);width:16px;height:16px}
           <option value="spot">1場面ずつ</option>
           <option value="hand">1ハンドを通しで</option>
         </select></label>
+        <label id="gameWrap" hidden>ゲーム <select id="selGame"><option value="cash">キャッシュ（アンティなし）</option><option value="tour">トーナメント（BBアンティ1bb）</option></select></label>
         <label id="stkWrap" hidden>スタック <select id="selStk"></select></label>
         <label id="scWrap">場面 <select id="selSc"></select></label>
         <label>配り方 <select id="selDeal">
@@ -854,19 +855,27 @@ function fillSelect(sel, withMix){
   }
 }
 chkMw.checked=!!S.set.mw;
-const selStk=$("selStk");
-selStk.appendChild(new Option("100bb（通常の問題）","100"));
-if(hasPF){ [["pf","オールインかフォールド（キャッシュ・アンティなし）"]].concat(PFD.ante?[["pa","オールインかフォールド（トーナメント・BBアンティ1bb）"]]:[]).forEach(([k,t])=>{
-  const g=document.createElement("optgroup"); g.label=t;
-  g.appendChild(new Option(`ランダム（${pfStacks[0]}〜${pfStacks[pfStacks.length-1]}bb）`,k+"-r"));
-  pfStacks.forEach(n=>g.appendChild(new Option(n+"bb"+(k==="pa"?"・アンティあり":""),k+"-"+n))); selStk.appendChild(g);}); $("stkWrap").hidden=false; }
-selStk.value=S.set.stk||"100"; if(!selStk.value) selStk.value="100";
+const selStk=$("selStk"), selGame=$("selGame"), HDSUB=$("hdSub").textContent;
+const hasTour=hasPF&&!!PFD.ante;
+// ゲームの種類ごとにスタックの選択肢を作る（キャッシュ：100bb＋オールインかフォールド、トーナメント：オールインかフォールド）
+function fillStk(){
+  selStk.innerHTML=""; const tour=selGame.value==="tour", k=tour?"pa":"pf";
+  if(!tour) selStk.appendChild(new Option("100bb（通常の問題）","100"));
+  if(hasPF){ const g=document.createElement("optgroup"); g.label="オールインかフォールド";
+    g.appendChild(new Option(`ランダム（${pfStacks[0]}〜${pfStacks[pfStacks.length-1]}bb）`,k+"-r"));
+    pfStacks.forEach(n=>g.appendChild(new Option(n+"bb",k+"-"+n))); selStk.appendChild(g); }
+}
+function setHd(){ $("hdSub").textContent= !pfOn()? HDSUB : `6人卓・${selGame.value==="tour"?"トーナメント（BBアンティ1bb）":"キャッシュ（アンティなし）"}・オールインかフォールド ／ 配られた手でオールインするか、コールするかを即答する`; }
+if(!hasTour) selGame.querySelector('option[value="tour"]').remove();
+selGame.value= hasTour && (S.set.stk||"").startsWith("pa") ? "tour" : "cash";
+fillStk(); if(hasPF) $("stkWrap").hidden=false; if(hasTour) $("gameWrap").hidden=false;
+selStk.value=S.set.stk||"100"; if(!selStk.value) selStk.selectedIndex=0;
 if(pfOn()) pfApply(false);
 fillSelect(selSc,true); fillSelect($("selChart"),false);
 selSc.value=S.set.sc; if(!selSc.value) selSc.value=pfOn()?"mix-pf":"mix-all";
 selDeal.value=S.set.deal; chkRng.checked=S.set.rng; chkAuto.checked=S.set.auto; chkSnd.checked=S.set.snd;
 const selMode=$("selMode"); selMode.value=S.set.mode==="hand"?"hand":"spot";
-function pfVis(){ const on=pfOn(); $("scWrap").hidden=selMode.value==="hand"&&!on; selMode.parentElement.hidden=on; $("mwWrap").hidden=on; }
+function pfVis(){ const on=pfOn(); setHd(); $("scWrap").hidden=selMode.value==="hand"&&!on; selMode.parentElement.hidden=on; $("mwWrap").hidden=on; }
 pfVis();
 if(typeof S.loss!=="number") S.loss=0;
 TEX.forEach(t=>$("selTex").appendChild(new Option(TEXNAME[t],t)));
@@ -1343,7 +1352,11 @@ chkMw.onchange=()=>{S.set.mw=chkMw.checked;
 chkSnd.onchange=()=>{S.set.snd=chkSnd.checked; save(); if(chkSnd.checked) sfx("ok");};
 $("btnNext").onclick=onNext;
 selMode.onchange=()=>{S.set.mode=selMode.value; save(); pfVis(); deal();};
-selStk.onchange=()=>{S.set.stk=selStk.value;
+selGame.onchange=()=>{
+  const v=selStk.value, tour=selGame.value==="tour";
+  const nv= tour ? (v==="100"?"pa-10":v.replace(/^pf-/,"pa-")) : v.replace(/^pa-/,"pf-");
+  fillStk(); selStk.value=nv; if(!selStk.value) selStk.selectedIndex=0; selStk.onchange();};
+selStk.onchange=()=>{S.set.stk=selStk.value; setHd();
   if(pfOn()) pfApply(false);
   const a=selSc.value, b=$("selChart").value; fillSelect(selSc,true); fillSelect($("selChart"),false);
   selSc.value=a; if(!selSc.value) selSc.value=pfOn()?"mix-pf":"mix-all"; $("selChart").value=b; if(!$("selChart").value) $("selChart").selectedIndex=0;
