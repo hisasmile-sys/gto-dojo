@@ -168,6 +168,9 @@ input[type=checkbox]{accent-color:var(--felt);width:16px;height:16px}
 .miss li{font-size:12.5px;background:var(--surface-2);border-radius:8px;padding:6px 9px;line-height:1.5}
 .miss .hn{font-family:var(--f-mono);font-weight:700;font-size:14px;margin-right:6px}
 .empty{font-size:13px;color:var(--muted)}
+.stkrow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;margin:0 0 8px}.stkrow input{width:52px;font:inherit;padding:2px 4px}.stkrow small{color:var(--muted)}
+.seat .stk{display:inline-block;margin-top:2px;font:700 11px/1.5 var(--f-mono);background:#fff;color:#16201b;border-radius:8px;padding:0 6px;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.seat.hero .stk{display:none}
 .loss{font-family:var(--f-mono);font-size:14px;font-weight:700;margin-top:4px;color:var(--muted)}
 .loss.bad{color:var(--bad)}
 .prefix{display:inline-block;font-size:13px;font-weight:700;color:var(--fg);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:1px 12px;margin-bottom:4px}
@@ -217,6 +220,9 @@ input[type=checkbox]{accent-color:var(--felt);width:16px;height:16px}
         <label id="mwWrap"><input type="checkbox" id="chkMw"> 多人数の問題も出す（目安）</label>
       </div>
 
+      <div class="stkrow" id="stkRow" hidden><span>持ち額（bb）</span>
+        <label>UTG <input type="number" min="3" max="25" step="1" data-i="0"></label><label>HJ <input type="number" min="3" max="25" step="1" data-i="1"></label><label>CO <input type="number" min="3" max="25" step="1" data-i="2"></label><label>BTN <input type="number" min="3" max="25" step="1" data-i="3"></label><label>SB <input type="number" min="3" max="25" step="1" data-i="4"></label><label>BB <input type="number" min="3" max="25" step="1" data-i="5"></label>
+        <small>3〜25bb。変えると計算し直します。</small></div>
       <div class="table" id="table"></div>
       <p class="situ" id="situ"></p>
       <div class="hist" id="hist"></div>
@@ -632,12 +638,12 @@ const ALL=SC.concat(POST); const SCBY={}; ALL.concat(MW).forEach(s=>SCBY[s.id]=s
    コールかフォールド（コールは1人まで）。この形の均衡を計算した値。100bbの場面には一切使わない。 */
 const PFP=["UTG","HJ","CO","BTN","SB"], PFALL=["UTG","HJ","CO","BTN","SB","BB"];
 const hasPF=typeof PFD!=="undefined";
-let PFS=[], pfS=0, pfA=0;
+let PFS=[], pfS=0, pfA=0, pfKey="";
 const anteTxt=a=>a?"BBアンティあり：BBが全員分の1bbを払う":"アンティなし";
 const PFB={}; "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".split("").forEach((ch,i)=>PFB[ch]=i);
 function pfArr(str,ev){const o=[]; if(ev) for(let k=0;k<str.length;k+=2) o.push((PFB[str[k]]*64+PFB[str[k+1]])/100-20); else for(const ch of str) o.push(PFB[ch]/63); return o;}
 function mkPF(sc,fs,es){
-  const fr=pfArr(fs,false), ev=pfArr(es,true), S=pfS;
+  const fr=typeof fs==="string"?pfArr(fs,false):fs, ev=typeof es==="string"?pfArr(es,true):es, S=pfS;
   if(sc.villain) sc.callAmt=+(Math.min(S, S-(sc.hero==="BB"?pfA:0))-(sc.hero==="SB"?0.5:sc.hero==="BB"?1:0)).toFixed(1);
   Object.assign(sc,{pf:true,S,ante:pfA,raiseLbl:"オールイン",raiseAmt:S+"bb",freq:{},dom:{},evd:{}});
   HANDS.forEach(h=>{const i=PFD.names.indexOf(h.name), f=fr[i];
@@ -646,7 +652,7 @@ function mkPF(sc,fs,es){
   prepBorder(sc); return sc;
 }
 function setPF(S,ante){
-  if(!hasPF) return; pfS=S; pfA=ante&&PFD.ante?1:0; const D=(pfA?PFD.ante:PFD.data)[S]; PFS=[]; const tg=pfA?"・BBアンティ":"", at=anteTxt(pfA);
+  if(!hasPF) return; pfS=S; pfKey=""; pfA=ante&&PFD.ante?1:0; const D=(pfA?PFD.ante:PFD.data)[S]; PFS=[]; const tg=pfA?"・BBアンティ":"", at=anteTxt(pfA);
   PFP.forEach(p=>PFS.push(mkPF({id:"pf-push-"+p,kind:"rfi",hero:p,keys:["f","r"],label:`${p} オールインするか（${S}bb${tg}）`,
     desc:`スタックは全員${S}bb（${at}）。${p==="UTG"?"最初に行動。":"前の人は全員フォールド。"}オールインかフォールドかを選ぶ。`},D.push[p],D.epush[p])));
   PFP.forEach((p,pi)=>PFALL.slice(pi+1).forEach(q=>PFS.push(mkPF({id:`pf-call-${p}-${q}`,kind:"vs",hero:q,villain:p,open:S,keys:["f","c"],vst:"オールイン",
@@ -654,6 +660,52 @@ function setPF(S,ante){
   PFS.forEach(s=>SCBY[s.id]=s);
 }
 const pfStacks=hasPF?Object.keys(PFD.data).map(Number).sort((a,b)=>a-b):[];
+
+/* ---------- 席ごとに持ち額が違う場面（アプリ内でその場で均衡を計算） ----------
+   上と同じ形（オールインかフォールド・コールは1人まで）。勝負する額は2人の少ない方。
+   近い持ち額の計算済みの表から始めて、架空プレイ（最善応答の平均）を繰り返す。 */
+const PFQ=(hasPF&&PFD.eq)?(()=>{const n=169,N=n*n,W=new Float64Array(N),WE=new Float64Array(N),Ws=new Float64Array(n),se=PFD.eq.E,sw=PFD.eq.W;
+  for(let k=0;k<N;k++){const e=(PFB[se[2*k]]*64+PFB[se[2*k+1]])/4095; W[k]=PFB[sw[2*k]]*64+PFB[sw[2*k+1]]; WE[k]=W[k]*e;}
+  for(let i=0;i<n;i++){let a=0; for(let j=0;j<n;j++) a+=W[i*n+j]; Ws[i]=a;}
+  return {W,WE,Ws};})():null;
+// W@v と WE@v を1回の走査でまとめて計算（頻度0の手は飛ばす）
+function pfMv2(v,o1,o2){ const {W,WE}=PFQ, nz=[]; for(let j=0;j<169;j++) if(v[j]>1e-9) nz.push(j);
+  for(let i=0;i<169;i++){let a=0,c=0; const b=i*169; for(const j of nz){a+=W[b+j]*v[j]; c+=WE[b+j]*v[j];} o1[i]=a; o2[i]=c;} }
+function solveX(st,ante,iters){
+  const n=169, PO=[0,0,0,0,.5,1], A=[0,0,0,0,0,ante], L=st.map((x,i)=>x-A[i]), TOT=1.5+ante, {W,WE,Ws}=PFQ;
+  const near=x=>Math.min(pfStacks[pfStacks.length-1],Math.max(pfStacks[0],Math.round(x))), DD=x=>(ante?PFD.ante:PFD.data)[near(x)];
+  const P=[],C={},dp=[],dc={}, t1=new Float64Array(n), t2=new Float64Array(n);
+  for(let p=0;p<5;p++){ P[p]=Float64Array.from(pfArr(DD(st[p]).push[PFALL[p]],false));
+    for(let q=p+1;q<6;q++) C[p*6+q]=Float64Array.from(pfArr(DD(Math.min(st[p],st[q])).call[PFALL[p]+"-"+PFALL[q]],false)); }
+  const evs=()=>{ for(let p=0;p<5;p++){
+    const rem=new Float64Array(n).fill(1), ev=new Float64Array(n);
+    for(let q=p+1;q<6;q++){ pfMv2(C[p*6+q],t1,t2); const m=Math.min(L[p],L[q]), pot=2*m+TOT-PO[p]-PO[q];
+      for(let i=0;i<n;i++){const cq=t1[i]/Ws[i], eq=t1[i]>0?t2[i]/t1[i]:0.5; ev[i]+=rem[i]*cq*(eq*pot-(m+A[p])); rem[i]*=1-cq;} }
+    const d=new Float64Array(n); for(let i=0;i<n;i++) d[i]=ev[i]+rem[i]*(TOT-PO[p]-A[p])+PO[p]+A[p]; dp[p]=d;
+    pfMv2(P[p],t1,t2);
+    for(let q=p+1;q<6;q++){ const m=Math.min(L[p],L[q]), pot=2*m+TOT-PO[p]-PO[q], d2=new Float64Array(n);
+      for(let i=0;i<n;i++){const eq=t1[i]>0?t2[i]/t1[i]:0.5; d2[i]=eq*pot-(m+A[q])+PO[q]+A[q];} dc[p*6+q]=d2; } } };
+  for(let t=0;t<iters;t++){ evs(); const a=1/(t+30);
+    for(let p=0;p<5;p++){const v=P[p],d=dp[p]; for(let i=0;i<n;i++) v[i]+=a*((d[i]>0?1:0)-v[i]);}
+    for(const k in C){const v=C[k],d=dc[k]; for(let i=0;i<n;i++) v[i]+=a*((d[i]>0?1:0)-v[i]);} }
+  evs();
+  let gap=0; const g=(v,d)=>{for(let i=0;i<n;i++) gap=Math.max(gap, d[i]>0? d[i]*(1-v[i]) : -d[i]*v[i]);};
+  for(let p=0;p<5;p++) g(P[p],dp[p]); for(const k in C) g(C[k],dc[k]);
+  return {P,C,dp,dc,gap,L};
+}
+function setPFX(st,ante){
+  const key=st.join(",")+"/"+ante; if(pfKey===key) return; const sol=solveX(st,ante,1500);
+  pfS=0; pfA=ante; PFS=[]; const at=anteTxt(ante), ix=HANDS.map(h=>PFD.names.indexOf(h.name)), L=sol.L, PO=[0,0,0,0,.5,1];
+  const reord=a=>PFD.names.map((_,i)=>a[i]);  // 計算は名前の並び（PFD.names）のまま渡す
+  PFP.forEach((p,pi)=>{ const sc=mkPF({id:"pf-push-"+p,kind:"rfi",hero:p,keys:["f","r"],label:`${p} オールインするか（持ち額バラバラ）`,desc:`持ち額は席ごとに違う（${at}）。${p==="UTG"?"最初に行動。":"前の人は全員フォールド。"}オールインかフォールドかを選ぶ。`},Array.from(sol.P[pi]),Array.from(sol.dp[pi]));
+    sc.raiseAmt=L[pi]+"bb"; PFS.push(sc); });
+  PFP.forEach((p,pi)=>PFALL.slice(pi+1).forEach((q,k)=>{ const qi=pi+1+k;
+    const sc=mkPF({id:`pf-call-${p}-${q}`,kind:"vs",hero:q,villain:p,open:L[pi],keys:["f","c"],vst:"オールイン",label:`${q} vs ${p} のオールイン（持ち額バラバラ）`,desc:`持ち額は席ごとに違う（${at}）。${p}がオールイン。${q}はコールかフォールドかを選ぶ。`},Array.from(sol.C[pi*6+qi]),Array.from(sol.dc[pi*6+qi]));
+    sc.callAmt=+(Math.min(L[pi],L[qi])-PO[qi]).toFixed(1); PFS.push(sc); }));
+  PFS.forEach(s=>{s.stk=st.slice(); s.gap=sol.gap; SCBY[s.id]=s;});
+  pfKey=key;
+}
+
 if(hasPF) setPF(pfStacks.includes(10)?10:pfStacks[0]);
 
 
@@ -835,7 +887,7 @@ function fillSelect(sel, withMix){
     if(withMix){ const g=document.createElement("optgroup"); g.label="ランダム";
       [["mix-pf","すべて"],["mix-pfpush","オールインする側だけ"],["mix-pfcall","コールする側だけ"]].forEach(([v,t])=>g.appendChild(new Option(t,v))); sel.appendChild(g); }
     [["rfi","オールインするか"],["vs","オールインにコールするか"]].forEach(([k,t])=>{const g=document.createElement("optgroup"); g.label=t;
-      PFS.filter(s=>s.kind===k).forEach(s=>g.appendChild(new Option(s.label.replace(/（\d+bb[^）]*）/,""),s.id))); sel.appendChild(g);});
+      PFS.filter(s=>s.kind===k).forEach(s=>g.appendChild(new Option(s.label.replace(/（[^）]*）$/,""),s.id))); sel.appendChild(g);});
     return;
   }
   if(withMix){
@@ -864,6 +916,8 @@ function fillStk(){
   if(hasPF){ const g=document.createElement("optgroup"); g.label="オールインかフォールド";
     g.appendChild(new Option(`ランダム（${pfStacks[0]}〜${pfStacks[pfStacks.length-1]}bb）`,k+"-r"));
     pfStacks.forEach(n=>g.appendChild(new Option(n+"bb",k+"-"+n))); selStk.appendChild(g); }
+  if(tour && PFQ){ const g=document.createElement("optgroup"); g.label="持ち額が席ごとに違う";
+    g.appendChild(new Option("自分で設定する",k+"-x")); g.appendChild(new Option("ランダム（毎問ちがう）",k+"-xr")); selStk.appendChild(g); }
 }
 function setHd(){ $("hdSub").textContent= !pfOn()? HDSUB : `6人卓・${selGame.value==="tour"?"トーナメント（BBアンティ1bb）":"キャッシュ（アンティなし）"}・オールインかフォールド ／ 配られた手でオールインするか、コールするかを即答する`; }
 if(!hasTour) selGame.querySelector('option[value="tour"]').remove();
@@ -875,7 +929,7 @@ fillSelect(selSc,true); fillSelect($("selChart"),false);
 selSc.value=S.set.sc; if(!selSc.value) selSc.value=pfOn()?"mix-pf":"mix-all";
 selDeal.value=S.set.deal; chkRng.checked=S.set.rng; chkAuto.checked=S.set.auto; chkSnd.checked=S.set.snd;
 const selMode=$("selMode"); selMode.value=S.set.mode==="hand"?"hand":"spot";
-function pfVis(){ const on=pfOn(); setHd(); $("scWrap").hidden=selMode.value==="hand"&&!on; selMode.parentElement.hidden=on; $("mwWrap").hidden=on; }
+function pfVis(){ const on=pfOn(); setHd(); $("stkRow").hidden=!(on&&selStk.value.endsWith("-x")); $("scWrap").hidden=selMode.value==="hand"&&!on; selMode.parentElement.hidden=on; $("mwWrap").hidden=on; }
 pfVis();
 if(typeof S.loss!=="number") S.loss=0;
 TEX.forEach(t=>$("selTex").appendChild(new Option(TEXNAME[t],t)));
@@ -916,7 +970,7 @@ function renderTable(st){
     const s=document.createElement("div");
     s.className="seat"+(p===st.hero?" hero":"")+(s0.folded?" folded":"");
     s.style.left=pos.x+"%"; s.style.top=(pos.y+(k===0?8:0))+"%";
-    s.innerHTML=`<span class="tag">${p}</span><span class="st">${s0.st}</span>`;
+    s.innerHTML=`<span class="tag">${p}</span><span class="st">${s0.st}</span>`+(s0.stk!==undefined?`<span class="stk">${s0.stk}bb</span>`:"");
     t.appendChild(s);
     if(s0.bet>0){
       const b=document.createElement("div"); b.className="bet";
@@ -945,7 +999,11 @@ function cardsText(cs){return cs.map(c=>`<span class="${c.s==="h"?"st-red":c.s==
 /* ---------- 出題 ---------- */
 let cur=null, autoTimer=null;
 function pfOn(){return hasPF && selStk.value!=="100";}
+function readStk(){ return [...document.querySelectorAll("#stkRow input")].map(e=>Math.min(25,Math.max(3,Math.round(+e.value||10)))); }
+function randStk(){ return PFALL.map(()=>3+Math.floor(Math.random()*23)); }
 function pfApply(rand){ const v=selStk.value, ante=v.startsWith("pa"), t=v.slice(3);
+  if(t==="x"){ setPFX(readStk(),ante?1:0); return; }
+  if(t==="xr"){ if(rand||!pfKey) setPFX(randStk(),ante?1:0); return; }
   if(t==="r"){ if(rand) setPF(pfStacks[Math.floor(Math.random()*pfStacks.length)],ante); else if(pfA!==(ante?1:0)) setPF(pfS,ante); }
   else setPF(+t,ante); }
 function pickScenario(){
@@ -975,6 +1033,7 @@ function holeName(hole){
   const [a,b]=hole, hi=a.v>=b.v?a:b, lo=a.v>=b.v?b:a;
   return hi.r===lo.r? hi.r+lo.r : hi.r+lo.r+(hi.s===lo.s?"s":"o");
 }
+function pfPre(sc){ return sc.stk? `持ち額は ${PFALL.map((p,i)=>(p===sc.hero?`<b>${p} ${sc.stk[i]}</b>`:`${p} ${sc.stk[i]}`)).join("・")}bb（${anteTxt(sc.ante)}）。` : `スタックは全員<b>${sc.S}bb</b>（${anteTxt(sc.ante)}）。`; }
 function buildPre(sc, fixedHole){
   const border=selDeal.value==="border";
   const h= fixedHole? HANDS.find(x=>x.name===holeName(fixedHole))
@@ -987,6 +1046,7 @@ function buildPre(sc, fixedHole){
     if(sc.kind==="vs3"||idx<hi){seats[p].folded=true; seats[p].st="フォールド"; if(p!=="SB"&&p!=="BB") seats[p].bet=0;}
   });
   if(sc.villain) seats[sc.villain].bet=sc.open;
+  if(sc.stk) ORDER.forEach(p=>seats[p].stk=sc.stk[PFALL.indexOf(p)]);
   if(sc.kind==="vs3") seats[sc.hero].bet=sc.heroBet;
   const f=sc.freq[h.name];
   const keys= sc.keys||(sc.kind==="rfi"?["f","r"]:["f","c","r"]);
@@ -995,8 +1055,8 @@ function buildPre(sc, fixedHole){
     sc, keys, freq:f, hole:fixedHole||makeCards(h), seats, handName:h.name,
     lbl:{r:sc.raiseLbl}, potBase: sc.ante||0,
     sub:{f:"F",c:"C ・ "+(sc.callAmt!==undefined? sc.callAmt : +(sc.open-(sc.kind==="vs3"?sc.heroBet:(sc.hero==="SB"?0.5:sc.hero==="BB"?1:0))).toFixed(1))+"bb",r:"R ・ "+sc.raiseAmt},
-    situ: sc.pf ? (sc.kind==="rfi" ? `スタックは全員<b>${sc.S}bb</b>（${anteTxt(sc.ante)}）。あなたは<b>${sc.hero}</b>。${sc.hero==="UTG"?"あなたが最初に行動。":"前の人は全員フォールド。"}手札 ${nm} でオールインする？`
-                       : `スタックは全員<b>${sc.S}bb</b>（${anteTxt(sc.ante)}）。<b>${sc.villain}</b>が${sc.S}bbでオールイン。あなたは<b>${sc.hero}</b>。手札 ${nm} でコールする？`)
+    situ: sc.pf ? (sc.kind==="rfi" ? `${pfPre(sc)}あなたは<b>${sc.hero}</b>。${sc.hero==="UTG"?"あなたが最初に行動。":"前の人は全員フォールド。"}手札 ${nm} でオールインする？`
+                       : `${pfPre(sc)}<b>${sc.villain}</b>が${sc.open}bbでオールイン。あなたは<b>${sc.hero}</b>。手札 ${nm} でコールする？`)
         : sc.kind==="rfi" ? (sc.hero==="UTG" ? `あなたは<b>UTG</b>。あなたが最初に行動。手札 ${nm} をどうする？` : `あなたは<b>${sc.hero}</b>。前の人は全員フォールド。手札 ${nm} をどうする？`)
         : sc.kind==="vs3" ? `<b>${sc.hero}</b>で${sc.heroBet}bbにオープン → <b>${sc.villain}</b>が${sc.open}bbに3ベット。手札 ${nm} をどうする？`
         : sc.caller ? `<b>${sc.villain}</b>が${sc.open}bbにオープン → <b>${sc.caller}</b>がコール。あなたは<b>${sc.hero}</b>。手札 ${nm} をどうする？`
@@ -1171,7 +1231,7 @@ function answer(k){
   S.n++; if(correct){S.ok++;S.streak++;S.best=Math.max(S.best,S.streak);} else S.streak=0;
   const p=S.per[sc.id]||(S.per[sc.id]={n:0,ok:0}); p.n++; if(correct) p.ok++; p.loss=(p.loss||0)+loss;
   if(!correct){
-    S.miss.unshift({txt:c.board?`${c.handName} ／ ボード ${c.board.map(x=>x.r+x.sym).join("")}`:c.handName+(sc.pf?`（${sc.S}bb${sc.ante?"・アンティあり":""}）`:""), sc:sc.id, ch:actLabel(c,k), ans:freqText(c,f).replace(/／/g,"・"), loss});
+    S.miss.unshift({txt:c.board?`${c.handName} ／ ボード ${c.board.map(x=>x.r+x.sym).join("")}`:c.handName+(sc.pf?`（${sc.stk?"持ち額"+sc.stk.join("/"):sc.S+"bb"}${sc.ante?"・アンティあり":""}）`:""), sc:sc.id, ch:actLabel(c,k), ans:freqText(c,f).replace(/／/g,"・"), loss});
     S.miss=S.miss.slice(0,8);
   }
   save();
@@ -1302,7 +1362,7 @@ function renderChart(){
   $("chTotals").innerHTML=(noR?"":`<dt>${sc.raiseLbl}（${sc.raiseAmt}）</dt><dd>${(r/tot*100).toFixed(1)}%</dd>`)+(sc.kind!=="rfi"?`<dt>コール</dt><dd>${(c/tot*100).toFixed(1)}%</dd>`:"")+`<dt>フォールド</dt><dd>${((tot-r-c)/tot*100).toFixed(1)}%</dd>`+(sc.pre?`<dt>対象</dt><dd style="font-family:var(--f-body);font-weight:500">${sc.hero}でオープンした手のみ（薄いマスは対象外）</dd>`:"");
   $("chLegend").innerHTML=(noR?"":`<span><i style="background:var(--raise)"></i>${sc.raiseLbl}</span>`)+(sc.kind!=="rfi"?`<span><i style="background:var(--call)"></i>コール</span>`:"")+`<span><i style="background:var(--fold-cell);border:1px solid var(--line)"></i>フォールド</span>`;
   $("chCell").innerHTML='<p class="empty">マスを押すと、その手の頻度が出ます。</p>';
-  $("chNote").textContent="マスの見方：右上が同じマーク（s＝スーテッド）、左下が違うマーク（o＝オフスート）、斜めがポケットペア。1つのマスの中で色が分かれている手は、複数の行動を頻度で使い分ける手です"+(sc.pf?`。この表は、6人卓・${anteTxt(sc.ante)}・全員${sc.S}bbで、オールインかフォールドだけ（コールは1人まで）の形を計算した均衡です。`:"（プリフロップの表はソルバーの計算値ではなく近似です）。");
+  $("chNote").textContent="マスの見方：右上が同じマーク（s＝スーテッド）、左下が違うマーク（o＝オフスート）、斜めがポケットペア。1つのマスの中で色が分かれている手は、複数の行動を頻度で使い分ける手です"+(sc.pf?`。この表は、6人卓・${anteTxt(sc.ante)}・${sc.stk?"持ち額 "+sc.stk.join("/")+"bb（UTG→BB）":"全員"+sc.S+"bb"}で、オールインかフォールドだけ（コールは1人まで）の形を計算した均衡です。`:"（プリフロップの表はソルバーの計算値ではなく近似です）。");
   renderGrid($("bigGrid"),sc,null,function onPick(name){
     const f=sc.freq[name];
     renderGrid($("bigGrid"),sc,name,onPick);
@@ -1352,6 +1412,10 @@ chkMw.onchange=()=>{S.set.mw=chkMw.checked;
 chkSnd.onchange=()=>{S.set.snd=chkSnd.checked; save(); if(chkSnd.checked) sfx("ok");};
 $("btnNext").onclick=onNext;
 selMode.onchange=()=>{S.set.mode=selMode.value; save(); pfVis(); deal();};
+{ const xs=Array.isArray(S.set.xst)&&S.set.xst.length===6? S.set.xst : [12,25,8,15,10,6];
+  document.querySelectorAll("#stkRow input").forEach((e,i)=>{ e.value=xs[i];
+    e.onchange=()=>{ S.set.xst=readStk(); document.querySelectorAll("#stkRow input").forEach((f,j)=>f.value=S.set.xst[j]); save(); if(selStk.value.endsWith("-x")){ pfApply(false); deal(); } }; }); }
+if(pfOn()) pfApply(false);
 selGame.onchange=()=>{
   const v=selStk.value, tour=selGame.value==="tour";
   const nv= tour ? (v==="100"?"pa-10":v.replace(/^pf-/,"pa-")) : v.replace(/^pa-/,"pf-");
