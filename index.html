@@ -54,8 +54,27 @@ button:focus-visible,select:focus-visible,input:focus-visible,.cell:focus-visibl
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
 .panel h2{font-size:13px;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:700}
 
-.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
-.controls label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
+.controls{display:flex;flex-direction:column;gap:10px}
+.cgrp{display:grid;grid-template-columns:5.5em 1fr;gap:8px;align-items:start;padding-top:10px;border-top:1px dashed var(--line)}
+.cgrp:first-child{padding-top:0;border-top:0}
+.ch{font-size:12px;font-weight:700;color:var(--fg);padding-top:20px;letter-spacing:.04em}
+.cgrp:last-child .ch{padding-top:5px}
+.cfields{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 12px}
+.fld{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);font-weight:500;min-width:0}
+.fld select{width:100%}
+.fld.full{grid-column:1/-1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--fg);font-weight:500;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 8px;cursor:pointer;user-select:none}
+.chip:has(input:checked){background:color-mix(in srgb,var(--call) 14%,var(--surface));border-color:var(--call)}
+.chip input{margin:0;accent-color:var(--call)}
+.cset>summary{display:none}
+@media (max-width:560px){ .cgrp{grid-template-columns:1fr;gap:4px} .ch,.cgrp:last-child .ch{padding-top:0}
+  .cset>summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;font-size:13px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+  .cset>summary::-webkit-details-marker{display:none}
+  .cset>summary span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+  .cset>summary i{font-style:normal;font-weight:700;color:var(--call)}
+  .cset[open]>summary i{font-size:0} .cset[open]>summary i::after{content:"閉じる";font-size:13px}
+  .cset[open]>summary{margin-bottom:10px} }
 select{font:inherit;font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:100%}
 input[type=checkbox]{accent-color:var(--felt);width:16px;height:16px}
 
@@ -179,7 +198,7 @@ input[type=checkbox]{accent-color:var(--felt);width:16px;height:16px}
 .recap ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:3px;font-size:13px}
 .recap .tot{margin-top:8px;font-family:var(--f-mono);font-weight:700;font-size:14px}
 .g-ok{color:var(--good)}.g-mix{color:var(--warn)}.g-ng{color:var(--bad)}
-.controls label{white-space:nowrap}
+.chip{white-space:nowrap}
 @media (max-width:560px){
   .table{aspect-ratio:1/0.82}
   .felt{inset:10% 4%}
@@ -202,23 +221,31 @@ input[type=checkbox]{accent-color:var(--felt);width:16px;height:16px}
   <!-- 練習 -->
   <div id="viewTrain" class="grid2">
     <section class="panel">
+      <details class="cset" id="cset" open><summary><b>設定</b><span id="csum"></span><i>変更</i></summary>
       <div class="controls">
-        <label>練習の形 <select id="selMode">
-          <option value="spot">1場面ずつ</option>
-          <option value="hand">1ハンドを通しで</option>
-        </select></label>
-        <label id="gameWrap" hidden>ゲーム <select id="selGame"><option value="cash">キャッシュ（アンティなし）</option><option value="tour">トーナメント（BBアンティ1bb）</option></select></label>
-        <label id="stkWrap" hidden>スタック <select id="selStk"></select></label>
-        <label id="scWrap">場面 <select id="selSc"></select></label>
-        <label>配り方 <select id="selDeal">
-          <option value="border">迷う手を中心に</option>
-          <option value="real">実戦どおりの頻度</option>
-        </select></label>
-        <label><input type="checkbox" id="chkRng"> 乱数モード</label>
-        <label><input type="checkbox" id="chkAuto"> 正解なら自動で次へ</label>
-        <label><input type="checkbox" id="chkSnd"> 効果音</label>
-        <label id="mwWrap"><input type="checkbox" id="chkMw"> 多人数の問題も出す（目安）</label>
+        <div class="cgrp"><div class="ch">出す問題</div><div class="cfields">
+          <label class="fld" id="gameWrap" hidden><span>ゲーム</span><select id="selGame"><option value="cash">キャッシュ（アンティなし）</option><option value="tour">トーナメント（BBアンティ1bb）</option></select></label>
+          <label class="fld" id="stkWrap" hidden><span>スタック</span><select id="selStk"></select></label>
+          <label class="fld full" id="scWrap"><span>場面</span><select id="selSc"></select></label>
+        </div></div>
+        <div class="cgrp"><div class="ch">出し方</div><div class="cfields">
+          <label class="fld"><span>練習の形</span><select id="selMode">
+            <option value="spot">1場面ずつ</option>
+            <option value="hand">1ハンドを通しで</option>
+          </select></label>
+          <label class="fld"><span>配り方</span><select id="selDeal">
+            <option value="border">迷う手を中心に</option>
+            <option value="real">実戦どおりの頻度</option>
+          </select></label>
+        </div></div>
+        <div class="cgrp"><div class="ch">オプション</div><div class="chips">
+          <label class="chip"><input type="checkbox" id="chkRng"> 乱数モード</label>
+          <label class="chip"><input type="checkbox" id="chkAuto"> 正解なら自動で次へ</label>
+          <label class="chip"><input type="checkbox" id="chkSnd"> 効果音</label>
+          <label class="chip" id="mwWrap"><input type="checkbox" id="chkMw"> 多人数の問題も出す（目安）</label>
+        </div></div>
       </div>
+      </details>
 
       <div class="stkrow" id="stkRow" hidden><span>持ち額（bb）</span>
         <label>UTG <input type="number" min="3" max="25" step="1" data-i="0"></label><label>HJ <input type="number" min="3" max="25" step="1" data-i="1"></label><label>CO <input type="number" min="3" max="25" step="1" data-i="2"></label><label>BTN <input type="number" min="3" max="25" step="1" data-i="3"></label><label>SB <input type="number" min="3" max="25" step="1" data-i="4"></label><label>BB <input type="number" min="3" max="25" step="1" data-i="5"></label>
@@ -1411,6 +1438,10 @@ chkMw.onchange=()=>{S.set.mw=chkMw.checked;
   S.set.sc=selSc.value; save(); deal();};
 chkSnd.onchange=()=>{S.set.snd=chkSnd.checked; save(); if(chkSnd.checked) sfx("ok");};
 $("btnNext").onclick=onNext;
+function updSum(){ const t=el=>el&&!el.closest("[hidden]")? el.options[el.selectedIndex]?.text||"" : "";
+  $("csum").textContent=[t(selGame),t(selStk),t(selSc),t(selMode)].filter(Boolean).map(x=>x.replace(/（[^）]*）/g,"")).join("・"); }
+if(window.matchMedia("(max-width:560px)").matches) $("cset").open=false;
+document.querySelector(".controls").addEventListener("change",()=>setTimeout(updSum,0));
 selMode.onchange=()=>{S.set.mode=selMode.value; save(); pfVis(); deal();};
 { const xs=Array.isArray(S.set.xst)&&S.set.xst.length===6? S.set.xst : [12,25,8,15,10,6];
   document.querySelectorAll("#stkRow input").forEach((e,i)=>{ e.value=xs[i];
@@ -1435,7 +1466,7 @@ document.addEventListener("keydown",e=>{
   } else if(k===" "||k==="enter"||k==="n"){e.preventDefault(); onNext();}
 });
 
-renderStats(); trialShow(); deal();
+renderStats(); updSum(); trialShow(); deal();
 })();
 </script>
 
