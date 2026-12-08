@@ -578,7 +578,7 @@ function histHTML(c){
   };
   if(sc.kind!=="post"){
     const t=preHist(sc);
-    if(t==="あなたが最初に行動") street("プリフロップ","",1.5,"",true,true);
+    if(t==="あなたが最初に行動") street("プリフロップ","",1.5+(sc.ante||0),"",true,true);
     else street("プリフロップ","",null,t,true,false);
   }else{
     const h=HIST[sc.id]||[], pots=POTS[sc.id]||[5.5,9.1,22.7], b=c.board||[];
@@ -631,23 +631,25 @@ const ALL=SC.concat(POST); const SCBY={}; ALL.concat(MW).forEach(s=>SCBY[s.id]=s
    コールかフォールド（コールは1人まで）。この形の均衡を計算した値。100bbの場面には一切使わない。 */
 const PFP=["UTG","HJ","CO","BTN","SB"], PFALL=["UTG","HJ","CO","BTN","SB","BB"];
 const hasPF=typeof PFD!=="undefined";
-let PFS=[], pfS=0;
+let PFS=[], pfS=0, pfA=0;
+const anteTxt=a=>a?"BBアンティあり：BBが全員分の1bbを払う":"アンティなし";
 const PFB={}; "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".split("").forEach((ch,i)=>PFB[ch]=i);
 function pfArr(str,ev){const o=[]; if(ev) for(let k=0;k<str.length;k+=2) o.push((PFB[str[k]]*64+PFB[str[k+1]])/100-20); else for(const ch of str) o.push(PFB[ch]/63); return o;}
 function mkPF(sc,fs,es){
   const fr=pfArr(fs,false), ev=pfArr(es,true), S=pfS;
-  Object.assign(sc,{pf:true,S,raiseLbl:"オールイン",raiseAmt:S+"bb",freq:{},dom:{},evd:{}});
+  if(sc.villain) sc.callAmt=+(Math.min(S, S-(sc.hero==="BB"?pfA:0))-(sc.hero==="SB"?0.5:sc.hero==="BB"?1:0)).toFixed(1);
+  Object.assign(sc,{pf:true,S,ante:pfA,raiseLbl:"オールイン",raiseAmt:S+"bb",freq:{},dom:{},evd:{}});
   HANDS.forEach(h=>{const i=PFD.names.indexOf(h.name), f=fr[i];
     sc.freq[h.name]= sc.keys[1]==="c"? {r:0,c:f,f:1-f} : {r:f,c:0,f:1-f};
     sc.dom[h.name]=1; sc.evd[h.name]=ev[i];});
   prepBorder(sc); return sc;
 }
-function setPF(S){
-  if(!hasPF) return; pfS=S; const D=PFD.data[S]; PFS=[];
-  PFP.forEach(p=>PFS.push(mkPF({id:"pf-push-"+p,kind:"rfi",hero:p,keys:["f","r"],label:`${p} オールインするか（${S}bb）`,
-    desc:`スタックは全員${S}bb（アンティなし）。${p==="UTG"?"最初に行動。":"前の人は全員フォールド。"}オールインかフォールドかを選ぶ。`},D.push[p],D.epush[p])));
+function setPF(S,ante){
+  if(!hasPF) return; pfS=S; pfA=ante&&PFD.ante?1:0; const D=(pfA?PFD.ante:PFD.data)[S]; PFS=[]; const tg=pfA?"・BBアンティ":"", at=anteTxt(pfA);
+  PFP.forEach(p=>PFS.push(mkPF({id:"pf-push-"+p,kind:"rfi",hero:p,keys:["f","r"],label:`${p} オールインするか（${S}bb${tg}）`,
+    desc:`スタックは全員${S}bb（${at}）。${p==="UTG"?"最初に行動。":"前の人は全員フォールド。"}オールインかフォールドかを選ぶ。`},D.push[p],D.epush[p])));
   PFP.forEach((p,pi)=>PFALL.slice(pi+1).forEach(q=>PFS.push(mkPF({id:`pf-call-${p}-${q}`,kind:"vs",hero:q,villain:p,open:S,keys:["f","c"],vst:"オールイン",
-    label:`${q} vs ${p} のオールイン（${S}bb）`,desc:`スタックは全員${S}bb（アンティなし）。${p}が${S}bbでオールイン。${q}はコールかフォールドかを選ぶ。`},D.call[p+"-"+q],D.ecall[p+"-"+q]))));
+    label:`${q} vs ${p} のオールイン（${S}bb${tg}）`,desc:`スタックは全員${S}bb（${at}）。${p}が${S}bbでオールイン。${q}はコールかフォールドかを選ぶ。`},D.call[p+"-"+q],D.ecall[p+"-"+q]))));
   PFS.forEach(s=>SCBY[s.id]=s);
 }
 const pfStacks=hasPF?Object.keys(PFD.data).map(Number).sort((a,b)=>a-b):[];
@@ -832,7 +834,7 @@ function fillSelect(sel, withMix){
     if(withMix){ const g=document.createElement("optgroup"); g.label="ランダム";
       [["mix-pf","すべて"],["mix-pfpush","オールインする側だけ"],["mix-pfcall","コールする側だけ"]].forEach(([v,t])=>g.appendChild(new Option(t,v))); sel.appendChild(g); }
     [["rfi","オールインするか"],["vs","オールインにコールするか"]].forEach(([k,t])=>{const g=document.createElement("optgroup"); g.label=t;
-      PFS.filter(s=>s.kind===k).forEach(s=>g.appendChild(new Option(s.label.replace(/（\d+bb）/,""),s.id))); sel.appendChild(g);});
+      PFS.filter(s=>s.kind===k).forEach(s=>g.appendChild(new Option(s.label.replace(/（\d+bb[^）]*）/,""),s.id))); sel.appendChild(g);});
     return;
   }
   if(withMix){
@@ -854,11 +856,12 @@ function fillSelect(sel, withMix){
 chkMw.checked=!!S.set.mw;
 const selStk=$("selStk");
 selStk.appendChild(new Option("100bb（通常の問題）","100"));
-if(hasPF){ const g=document.createElement("optgroup"); g.label="オールインかフォールド";
-  g.appendChild(new Option(`ランダム（${pfStacks[0]}〜${pfStacks[pfStacks.length-1]}bb）`,"pf-r"));
-  pfStacks.forEach(n=>g.appendChild(new Option(n+"bb","pf-"+n))); selStk.appendChild(g); $("stkWrap").hidden=false; }
+if(hasPF){ [["pf","オールインかフォールド（キャッシュ・アンティなし）"]].concat(PFD.ante?[["pa","オールインかフォールド（トーナメント・BBアンティ1bb）"]]:[]).forEach(([k,t])=>{
+  const g=document.createElement("optgroup"); g.label=t;
+  g.appendChild(new Option(`ランダム（${pfStacks[0]}〜${pfStacks[pfStacks.length-1]}bb）`,k+"-r"));
+  pfStacks.forEach(n=>g.appendChild(new Option(n+"bb"+(k==="pa"?"・アンティあり":""),k+"-"+n))); selStk.appendChild(g);}); $("stkWrap").hidden=false; }
 selStk.value=S.set.stk||"100"; if(!selStk.value) selStk.value="100";
-if(pfOn() && selStk.value!=="pf-r") setPF(+selStk.value.slice(3));
+if(pfOn()) pfApply(false);
 fillSelect(selSc,true); fillSelect($("selChart"),false);
 selSc.value=S.set.sc; if(!selSc.value) selSc.value=pfOn()?"mix-pf":"mix-all";
 selDeal.value=S.set.deal; chkRng.checked=S.set.rng; chkAuto.checked=S.set.auto; chkSnd.checked=S.set.snd;
@@ -933,10 +936,13 @@ function cardsText(cs){return cs.map(c=>`<span class="${c.s==="h"?"st-red":c.s==
 /* ---------- 出題 ---------- */
 let cur=null, autoTimer=null;
 function pfOn(){return hasPF && selStk.value!=="100";}
+function pfApply(rand){ const v=selStk.value, ante=v.startsWith("pa"), t=v.slice(3);
+  if(t==="r"){ if(rand) setPF(pfStacks[Math.floor(Math.random()*pfStacks.length)],ante); else if(pfA!==(ante?1:0)) setPF(pfS,ante); }
+  else setPF(+t,ante); }
 function pickScenario(){
   const v=selSc.value;
   if(pfOn()){
-    setPF(selStk.value==="pf-r"? pfStacks[Math.floor(Math.random()*pfStacks.length)] : +selStk.value.slice(3));
+    pfApply(true);
     const pool= v==="mix-pfpush"? PFS.filter(s=>s.kind==="rfi") : v==="mix-pfcall"? PFS.filter(s=>s.kind==="vs") : v.startsWith("pf-")? [SCBY[v]] : PFS;
     return pool[Math.floor(Math.random()*pool.length)];
   }
@@ -978,9 +984,10 @@ function buildPre(sc, fixedHole){
   const nm=`<span class="hn">${h.name}</span>`;
   return {
     sc, keys, freq:f, hole:fixedHole||makeCards(h), seats, handName:h.name,
-    lbl:{r:sc.raiseLbl}, sub:{f:"F",c:"C ・ "+(+(sc.open-(sc.kind==="vs3"?sc.heroBet:(sc.hero==="SB"?0.5:sc.hero==="BB"?1:0))).toFixed(1))+"bb",r:"R ・ "+sc.raiseAmt},
-    situ: sc.pf ? (sc.kind==="rfi" ? `スタックは全員<b>${sc.S}bb</b>（アンティなし）。あなたは<b>${sc.hero}</b>。${sc.hero==="UTG"?"あなたが最初に行動。":"前の人は全員フォールド。"}手札 ${nm} でオールインする？`
-                       : `スタックは全員<b>${sc.S}bb</b>（アンティなし）。<b>${sc.villain}</b>が${sc.S}bbでオールイン。あなたは<b>${sc.hero}</b>。手札 ${nm} でコールする？`)
+    lbl:{r:sc.raiseLbl}, potBase: sc.ante||0,
+    sub:{f:"F",c:"C ・ "+(sc.callAmt!==undefined? sc.callAmt : +(sc.open-(sc.kind==="vs3"?sc.heroBet:(sc.hero==="SB"?0.5:sc.hero==="BB"?1:0))).toFixed(1))+"bb",r:"R ・ "+sc.raiseAmt},
+    situ: sc.pf ? (sc.kind==="rfi" ? `スタックは全員<b>${sc.S}bb</b>（${anteTxt(sc.ante)}）。あなたは<b>${sc.hero}</b>。${sc.hero==="UTG"?"あなたが最初に行動。":"前の人は全員フォールド。"}手札 ${nm} でオールインする？`
+                       : `スタックは全員<b>${sc.S}bb</b>（${anteTxt(sc.ante)}）。<b>${sc.villain}</b>が${sc.S}bbでオールイン。あなたは<b>${sc.hero}</b>。手札 ${nm} でコールする？`)
         : sc.kind==="rfi" ? (sc.hero==="UTG" ? `あなたは<b>UTG</b>。あなたが最初に行動。手札 ${nm} をどうする？` : `あなたは<b>${sc.hero}</b>。前の人は全員フォールド。手札 ${nm} をどうする？`)
         : sc.kind==="vs3" ? `<b>${sc.hero}</b>で${sc.heroBet}bbにオープン → <b>${sc.villain}</b>が${sc.open}bbに3ベット。手札 ${nm} をどうする？`
         : sc.caller ? `<b>${sc.villain}</b>が${sc.open}bbにオープン → <b>${sc.caller}</b>がコール。あなたは<b>${sc.hero}</b>。手札 ${nm} をどうする？`
@@ -1155,7 +1162,7 @@ function answer(k){
   S.n++; if(correct){S.ok++;S.streak++;S.best=Math.max(S.best,S.streak);} else S.streak=0;
   const p=S.per[sc.id]||(S.per[sc.id]={n:0,ok:0}); p.n++; if(correct) p.ok++; p.loss=(p.loss||0)+loss;
   if(!correct){
-    S.miss.unshift({txt:c.board?`${c.handName} ／ ボード ${c.board.map(x=>x.r+x.sym).join("")}`:c.handName+(sc.pf?`（${sc.S}bb）`:""), sc:sc.id, ch:actLabel(c,k), ans:freqText(c,f).replace(/／/g,"・"), loss});
+    S.miss.unshift({txt:c.board?`${c.handName} ／ ボード ${c.board.map(x=>x.r+x.sym).join("")}`:c.handName+(sc.pf?`（${sc.S}bb${sc.ante?"・アンティあり":""}）`:""), sc:sc.id, ch:actLabel(c,k), ans:freqText(c,f).replace(/／/g,"・"), loss});
     S.miss=S.miss.slice(0,8);
   }
   save();
@@ -1286,7 +1293,7 @@ function renderChart(){
   $("chTotals").innerHTML=(noR?"":`<dt>${sc.raiseLbl}（${sc.raiseAmt}）</dt><dd>${(r/tot*100).toFixed(1)}%</dd>`)+(sc.kind!=="rfi"?`<dt>コール</dt><dd>${(c/tot*100).toFixed(1)}%</dd>`:"")+`<dt>フォールド</dt><dd>${((tot-r-c)/tot*100).toFixed(1)}%</dd>`+(sc.pre?`<dt>対象</dt><dd style="font-family:var(--f-body);font-weight:500">${sc.hero}でオープンした手のみ（薄いマスは対象外）</dd>`:"");
   $("chLegend").innerHTML=(noR?"":`<span><i style="background:var(--raise)"></i>${sc.raiseLbl}</span>`)+(sc.kind!=="rfi"?`<span><i style="background:var(--call)"></i>コール</span>`:"")+`<span><i style="background:var(--fold-cell);border:1px solid var(--line)"></i>フォールド</span>`;
   $("chCell").innerHTML='<p class="empty">マスを押すと、その手の頻度が出ます。</p>';
-  $("chNote").textContent="マスの見方：右上が同じマーク（s＝スーテッド）、左下が違うマーク（o＝オフスート）、斜めがポケットペア。1つのマスの中で色が分かれている手は、複数の行動を頻度で使い分ける手です"+(sc.pf?`。この表は、6人卓・アンティなし・全員${sc.S}bbで、オールインかフォールドだけ（コールは1人まで）の形を計算した均衡です。`:"（プリフロップの表はソルバーの計算値ではなく近似です）。");
+  $("chNote").textContent="マスの見方：右上が同じマーク（s＝スーテッド）、左下が違うマーク（o＝オフスート）、斜めがポケットペア。1つのマスの中で色が分かれている手は、複数の行動を頻度で使い分ける手です"+(sc.pf?`。この表は、6人卓・${anteTxt(sc.ante)}・全員${sc.S}bbで、オールインかフォールドだけ（コールは1人まで）の形を計算した均衡です。`:"（プリフロップの表はソルバーの計算値ではなく近似です）。");
   renderGrid($("bigGrid"),sc,null,function onPick(name){
     const f=sc.freq[name];
     renderGrid($("bigGrid"),sc,name,onPick);
@@ -1337,7 +1344,7 @@ chkSnd.onchange=()=>{S.set.snd=chkSnd.checked; save(); if(chkSnd.checked) sfx("o
 $("btnNext").onclick=onNext;
 selMode.onchange=()=>{S.set.mode=selMode.value; save(); pfVis(); deal();};
 selStk.onchange=()=>{S.set.stk=selStk.value;
-  if(pfOn() && selStk.value!=="pf-r") setPF(+selStk.value.slice(3));
+  if(pfOn()) pfApply(false);
   const a=selSc.value, b=$("selChart").value; fillSelect(selSc,true); fillSelect($("selChart"),false);
   selSc.value=a; if(!selSc.value) selSc.value=pfOn()?"mix-pf":"mix-all"; $("selChart").value=b; if(!$("selChart").value) $("selChart").selectedIndex=0;
   S.set.sc=selSc.value; save(); pfVis(); deal();};
